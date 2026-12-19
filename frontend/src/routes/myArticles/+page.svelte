@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import StorySearch from "$lib/components/StorySearch.svelte";
+  import StoryCover from "$lib/components/StoryCover.svelte";
   import { writable } from "svelte/store";
   import { PUBLIC_IMAGES_URL } from "$env/static/public";
   import { PUBLIC_API_BASE_URL } from "$env/static/public";
@@ -121,6 +122,19 @@
     fetchMyArticles();
   }
 
+  function coverCategory(article) {
+    const title = (article?.title || "").toLowerCase();
+    if (/recipe|food|cake|cook|meal|coffee|tea/.test(title)) return "Food";
+    if (/travel|trip|city|place|walk|journey|paris/.test(title)) return "Places";
+    if (/book|read|story|poem|library|write/.test(title)) return "Reading";
+    if (/garden|forest|hike|mountain|nature|river|sea|outdoor/.test(title)) return "Outdoors";
+    if (/design|art|craft|object|architecture/.test(title)) return "Design";
+    if (/music|film|culture|festival/.test(title)) return "Culture";
+    if (/health|mind|sleep|habit|wellbeing|run/.test(title)) return "Wellbeing";
+    if (/tech|digital|computer|code/.test(title)) return "Technology";
+    return "Journal";
+  }
+
   function getImageUrl(article) {
     const image = article.image_path || article.image_url;
     if (!image) return "";
@@ -198,42 +212,25 @@
 {#if articles.length > 0}
   <div class="articles">
     {#each articles as article}
-      {#if !article.image_url}
-        <div class="article">
-          <a href={`/articles/${article.id}`}>
-            <div class="article-content">
-              <h2>{article.title}</h2>
-              <div class="article-meta">
-                <div>Published on: {article.date_time}</div>
-              </div>
-              <div class="articleWithoutImg">{@html article.content}</div>
-            </div>
-          </a>
-          <div class="button-container">
-            <button class="delete-button" on:click={() => confirmDeleteArticle(article.id)}>
-              Delete
-            </button>
+      <div class="article">
+        <a href={`/articles/${article.id}`}>
+          <div class="article-cover">
+            <StoryCover {article} category={coverCategory(article)} />
           </div>
-        </div>
-      {:else}
-        <div class="article">
-          <a href={`/articles/${article.id}`}>
-            <div class="article-content">
-              <img src={getImageUrl(article)} on:error={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/default-story.jpg"; }} alt="" loading="lazy" />
-              <h2>{article.title}</h2>
-              <div class="article-meta">
-                <div>Published on: {article.date_time}</div>
-              </div>
-              <div class="article-preview">{@html article.content}</div>
+          <div class="article-content">
+            <h2>{article.title}</h2>
+            <div class="article-meta">
+              <div>Published on: {article.date_time}</div>
             </div>
-          </a>
-          <div class="button-container">
-            <button class="delete-button" on:click={() => confirmDeleteArticle(article.id)}>
-              Delete
-            </button>
+            <div class="article-preview">{@html article.content}</div>
           </div>
+        </a>
+        <div class="button-container">
+          <button class="delete-button" on:click={() => confirmDeleteArticle(article.id)}>
+            Delete
+          </button>
         </div>
-      {/if}
+      </div>
     {/each}
   </div>
 {:else if $logedIn}
@@ -268,10 +265,11 @@
   .article { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid #e9e5dd; border-radius: 6px; background: white; transition: transform .2s ease, box-shadow .2s ease; }
   .article:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(52, 44, 34, .09); }
   .article > a { display: block; flex: 1; color: inherit; text-decoration: none; }
-  .article img { display: block; width: 100%; aspect-ratio: 1.7; object-fit: cover; background: #eee9e0; }
+  .article-cover { aspect-ratio: 1.7; overflow: hidden; background: #eee9e0; }
+  .article-cover :global(img), .article-cover :global(.editorial-cover) { width: 100%; height: 100%; }
+  .article-cover :global(.editorial-cover) { transition: transform .35s ease; }
+  .article:hover .article-cover :global(.editorial-cover), .article:hover .article-cover :global(img) { transform: scale(1.03); }
   .article-content { padding: 18px; }
-  .article-content:has(> img) { padding: 0 0 18px; }
-  .article-content:has(> img) h2, .article-content:has(> img) .article-meta, .article-content:has(> img) .article-preview { margin-right: 18px; margin-left: 18px; }
   .article h2 { display: -webkit-box; overflow: hidden; margin: 0 0 9px; color: #26353b; font-family: Georgia, "Times New Roman", serif; font-size: 1.25rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .article-meta { margin: 0 0 12px; color: #89918f; font-size: .72rem; }
   .article-preview, .articleWithoutImg { display: -webkit-box; overflow: hidden; color: #667276; font-size: .84rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
@@ -286,9 +284,8 @@
     .library-shell { padding: 28px 16px 64px; }
     .library-heading { margin-bottom: 20px; }
     .articles { grid-template-columns: 1fr; gap: 14px; }
-    .article img { aspect-ratio: 1.8; }
+    .article-cover { aspect-ratio: 1.8; }
     .article-content { padding: 16px; }
-    .article-content:has(> img) h2, .article-content:has(> img) .article-meta, .article-content:has(> img) .article-preview { margin-right: 16px; margin-left: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
   }

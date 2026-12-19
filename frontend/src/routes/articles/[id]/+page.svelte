@@ -3,6 +3,7 @@
   import { PUBLIC_API_BASE_URL, PUBLIC_IMAGES_URL } from "$env/static/public";
   import { displayLogin, logedIn, iconName } from "$lib/store/userStore";
   import Comments from "$lib/components/Comments.svelte";
+  import StoryCover from "$lib/components/StoryCover.svelte";
   import { writable } from "svelte/store";
 
   export let data;
@@ -89,6 +90,19 @@
     return `${Math.max(1, Math.ceil(words / 220))} min read`;
   }
 
+  function coverCategory(article) {
+    const title = (article?.title || "").toLowerCase();
+    if (/recipe|food|cake|cook|meal|coffee|tea/.test(title)) return "Food";
+    if (/travel|trip|city|place|walk|journey|paris/.test(title)) return "Places";
+    if (/book|read|story|poem|library|write/.test(title)) return "Reading";
+    if (/garden|forest|hike|mountain|nature|river|sea|outdoor/.test(title)) return "Outdoors";
+    if (/design|art|craft|object|architecture/.test(title)) return "Design";
+    if (/music|film|culture|festival/.test(title)) return "Culture";
+    if (/health|mind|sleep|habit|wellbeing|run/.test(title)) return "Wellbeing";
+    if (/tech|digital|computer|code/.test(title)) return "Technology";
+    return "Journal";
+  }
+
   function getImageUrl(article) {
     const image = article.image_path || article.image_url;
     if (!image) return "";
@@ -128,9 +142,7 @@
         </div>
       </header>
 
-      {#if getImageUrl(article)}
-        <figure class="cover-image"><img src={getImageUrl(article)} on:error={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/default-story.jpg"; }} alt="" /></figure>
-      {/if}
+      <figure class="cover-image"><StoryCover {article} category={coverCategory(article)} variant="cover" /></figure>
 
       <div class="story-layout">
         <div class="story-body">
@@ -187,8 +199,9 @@
   .author-name { color: #39464c; font-size: 0.82rem; font-weight: 700; }
   .story-date { color: #7b8587; font-size: 0.71rem; }
   .story-date span { padding: 0 5px; color: #bc7660; }
-  .cover-image { max-height: 470px; overflow: hidden; margin: 0 0 34px; border: 1px solid #e9e5dd; border-radius: 7px; background: #eee9e0; }
-  .cover-image img { display: block; width: 100%; max-height: 470px; object-fit: cover; }
+  .cover-image { height: clamp(230px, 34vw, 400px); overflow: hidden; margin: 0 0 34px; border: 1px solid #e9e5dd; border-radius: 7px; background: #eee9e0; }
+  .cover-image :global(img), .cover-image :global(.editorial-cover) { width: 100%; height: 100%; }
+  .cover-image :global(img) { display: block; object-fit: cover; }
   .story-layout { display: grid; grid-template-columns: minmax(0, 680px) 200px; justify-content: center; gap: 55px; }
   .story-body { min-width: 0; }
   .prose { color: #424e54; font-family: Georgia, "Times New Roman", serif; font-size: 1.16rem; line-height: 1.9; }
@@ -212,7 +225,7 @@
     .detail-shell { padding: 22px 18px 52px; }
     .back-link { margin-bottom: 24px; }
     .story-header { margin-bottom: 24px; }
-    .cover-image, .cover-image img { max-height: 290px; }
+    .cover-image { height: 210px; }
     .story-layout { grid-template-columns: 1fr; gap: 15px; }
     .story-actions { position: static; display: flex; align-items: center; gap: 12px; padding: 10px; }
     .aside-label { margin: 0 auto 0 2px; }

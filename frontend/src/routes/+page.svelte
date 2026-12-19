@@ -28,6 +28,7 @@
   import { PUBLIC_API_BASE_URL, PUBLIC_IMAGES_URL } from "$env/static/public";
   import { onMount } from "svelte";
   import StorySearch from "$lib/components/StorySearch.svelte";
+  import StoryCover from "$lib/components/StoryCover.svelte";
   import { iconName, logedIn } from "$lib/store/userStore";
 
   export let data;
@@ -149,6 +150,21 @@
     return `${PUBLIC_IMAGES_URL}/${image.split("/").pop()}`;
   }
 
+  function getCategory(article) {
+    const key = article.image_url || article.image_path || "";
+    if (categories[key]) return categories[key];
+    const title = (article.title || "").toLowerCase();
+    if (/recipe|food|cake|cook|meal|coffee|tea/.test(title)) return "Food";
+    if (/travel|trip|city|place|walk|journey|paris/.test(title)) return "Places";
+    if (/book|read|story|poem|library|write/.test(title)) return "Reading";
+    if (/garden|forest|hike|mountain|nature|river|sea|outdoor/.test(title)) return "Outdoors";
+    if (/design|art|craft|object|architecture/.test(title)) return "Design";
+    if (/music|film|culture|festival/.test(title)) return "Culture";
+    if (/health|mind|sleep|habit|wellbeing|run/.test(title)) return "Wellbeing";
+    if (/tech|digital|computer|code/.test(title)) return "Technology";
+    return "Journal";
+  }
+
   function formatDate(value) {
     const date = new Date(value.replace(" ", "T") + "Z");
     return new Intl.DateTimeFormat("en-NZ", {
@@ -195,15 +211,9 @@
 
   {#if featuredArticle}
     <a class="featured-story" href={`/articles/${featuredArticle.id}`}>
-      {#if getImageUrl(featuredArticle)}
-        <img
-          class="featured-image"
-          src={getImageUrl(featuredArticle)}
-          on:error={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/default-story.jpg"; }}
-          alt=""
-          fetchpriority="high"
-        />
-      {/if}
+      <div class="featured-media">
+        <StoryCover article={featuredArticle} category={getCategory(featuredArticle)} variant="featured" />
+      </div>
       <div class="featured-copy">
         <p class="eyebrow">A STORY TO BEGIN WITH</p>
         <h2>{featuredArticle.title}</h2>
@@ -243,16 +253,8 @@
             <article class="story-card">
               <a href={`/articles/${article.id}`} class="story-card-link">
                 <div class="card-image-wrap">
-                  {#if getImageUrl(article)}
-                    <img
-                      src={getImageUrl(article)} on:error={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/default-story.jpg"; }}
-                      alt=""
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="image-placeholder" aria-hidden="true">P</div>
-                  {/if}
-                  <span class="category-pill">{categories[article.image_url] ?? "Journal"}</span>
+                  <StoryCover article={article} category={getCategory(article)} />
+                  <span class="category-pill">{getCategory(article)}</span>
                 </div>
                 <div class="card-copy">
                   <div class="card-meta"><span>{article.username}</span><span>{formatDate(article.date_time)}</span></div>
@@ -294,7 +296,8 @@
   @media(max-width:600px) { .intro-note { justify-self:stretch; max-width:none; padding:20px; margin:8px 12px 8px 0; } .intro-note p { margin:12px 0; font-size:1.15rem; } }
   .featured-story { min-height: 300px; display: grid; grid-template-columns: 1.1fr 0.9fr; overflow: hidden; margin: 0 0 66px; border: 1px solid #eae5dc; border-radius: 8px; background: #eeebe4; color: inherit; text-decoration: none; transition: box-shadow 180ms ease, transform 180ms ease; }
   .featured-story:hover { box-shadow: 0 18px 38px rgba(48, 43, 35, 0.11); transform: translateY(-3px); }
-  .featured-image { width: 100%; height: 100%; min-height: 300px; object-fit: cover; }
+  .featured-media { min-height: 300px; overflow: hidden; }
+  .featured-media :global(img), .featured-media :global(.editorial-cover) { width: 100%; height: 100%; min-height: 300px; }
   .featured-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 36px clamp(28px, 5vw, 64px); }
   .featured-copy h2 { max-width: 430px; margin: 0 0 13px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.8rem, 3vw, 2.6rem); font-weight: 400; letter-spacing: -0.035em; line-height: 1.12; }
   .featured-excerpt { display: -webkit-box; max-width: 420px; margin-bottom: 20px; overflow: hidden; color: #657077; font-size: 0.94rem; line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
@@ -313,9 +316,9 @@
   .story-card:hover { box-shadow: 0 14px 30px rgba(42, 39, 33, 0.09); transform: translateY(-3px); }
   .story-card-link { display: block; height: 100%; color: inherit; text-decoration: none; }
   .card-image-wrap { position: relative; aspect-ratio: 1.58; overflow: hidden; background: #e9e4da; }
-  .card-image-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 400ms ease; }
-  .story-card:hover .card-image-wrap img { transform: scale(1.035); }
-  .image-placeholder { display: grid; height: 100%; place-items: center; color: #a66a57; font-family: Georgia, serif; font-size: 3rem; }
+  .card-image-wrap :global(img), .card-image-wrap :global(.editorial-cover) { width: 100%; height: 100%; }
+  .card-image-wrap :global(.editorial-cover) { transition: transform 400ms ease; }
+  .story-card:hover .card-image-wrap :global(img), .story-card:hover .card-image-wrap :global(.editorial-cover) { transform: scale(1.035); }
   .category-pill { position: absolute; bottom: 12px; left: 12px; padding: 6px 9px; border: 1px solid rgba(255,255,255,0.6); border-radius: 3px; background: rgba(250, 249, 246, 0.94); color: #4d5c5f; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; }
   .card-copy { padding: 18px 19px 20px; }
   .card-meta { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: #87908e; font-size: 0.69rem; letter-spacing: 0.035em; }
@@ -344,7 +347,8 @@
     .intro h1 { max-width: 440px; font-size: clamp(2.45rem, 12vw, 3.5rem); }
     .intro-text { font-size: 0.94rem; }
     .featured-story { grid-template-columns: 1fr; margin-bottom: 46px; }
-    .featured-image { min-height: 190px; max-height: 220px; }
+    .featured-media { min-height: 190px; max-height: 220px; }
+    .featured-media :global(img), .featured-media :global(.editorial-cover) { min-height: 190px; max-height: 220px; }
     .featured-copy { padding: 23px 22px 24px; }
     .featured-copy h2 { font-size: 1.85rem; }
     .featured-excerpt { margin-bottom: 14px; }
