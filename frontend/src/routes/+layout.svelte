@@ -27,7 +27,7 @@
   import UserLogin from "../lib/components/userComponents/UserLogin.svelte";
   import UserEdit from "../lib/components/userComponents/UserEdit.svelte";
   import UserSecurity from "../lib/components/userComponents/UserSecurity.svelte";
-  import AlertWindow from "../lib/components/utils/AlertWindow.svelte";
+  import AlertWindow from "../lib/components/utils/alertWindow.svelte";
   import { logedIn } from "../lib/store/userStore";
   import { displayLogin } from "../lib/store/userStore";
   import { displayLogoutSuccess } from "../lib/store/userStore";

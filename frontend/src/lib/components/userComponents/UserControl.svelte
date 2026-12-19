@@ -6,7 +6,7 @@
   import UserSecurity from "./UserSecurity.svelte";
   import { logedIn } from "../../store/userStore.js";
   import { PUBLIC_API_BASE_URL, PUBLIC_IMAGES_URL } from "$env/static/public";
-  import AlertWindow from "../utils/AlertWindow.svelte";
+  import AlertWindow from "../utils/alertWindow.svelte";
   import { displayEdit, displaySecurity, displayEditSuccessAlert, displayChangePwdAlert, deleteUserSuccess, displayLogin, iconName } from "../../store/userStore.js";
   import { goto } from "$app/navigation";
   import { displayLogoutSuccess } from "../../store/userStore.js";
