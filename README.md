@@ -1,13 +1,28 @@
-# Team Blog Showcase
+# Pinkbook
 
-A full-stack blog application built as a university team project. Readers can browse articles, search by title or author, comment, like posts and create an account.
+[Live demo](https://pinkbook-20-89-97-249.sslip.io/) · [Case study](https://karson421.github.io/karson-portfolio/work/pinkbook/) · [Portfolio](https://karson421.github.io/karson-portfolio/)
+
+Browse a community journal, find stories by title or author and publish posts from a personal writing space.
+
+**SvelteKit · Express · Node.js · SQLite**
+
+[![Pinkbook interface](https://karson421.github.io/karson-portfolio/assets/pinkbook.jpg)](https://pinkbook-20-89-97-249.sslip.io/)
+
+## Try it
+
+Search for a story, open its comments, then choose **Try the writer demo** to explore the publishing tools.
+
+## Explore the code
+
+- [Frontend — StorySearch.svelte](frontend/src/lib/components/StorySearch.svelte)
+- [Backend — article-dao.js](backend/src/data/article-dao.js)
 
 ## Project source and attribution
 
 - Source project: `UOA-PGCERT-LY-2024/project-group-1`, a private team repository.
 - This is an independent working copy with a new Git history. The source repository is unchanged.
 - This was a team project. This showcase does not claim that Karson built the full application alone.
-- Draft contribution areas from the project notes include account-related frontend and backend work, Svelte UI, avatar upload and preview, and some comment-state behavior. Karson will confirm the final scope before public release.
+- The project notes provisionally attribute the following work to Karson — account-related frontend and backend work, Svelte UI, avatar upload and preview, and some comment-state behavior.
 - No teammate names or contact details are reproduced here.
 
 ## Technology
