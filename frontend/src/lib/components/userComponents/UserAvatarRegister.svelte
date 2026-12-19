@@ -5,6 +5,7 @@
   let custom = "",
     upload,
     error = "";
+  $: isCustom = typeof File !== "undefined" && avatar instanceof File;
   function choose(value) {
     if (custom) URL.revokeObjectURL(custom);
     error = "";
@@ -31,70 +32,166 @@
   });
 </script>
 
-<div class="avatar">
-  <img src={custom || PUBLIC_IMAGES_URL + "/" + avatar} alt="Selected avatar" />
-  <div>
-    <button type="button" on:click={() => upload.click()}>Upload a photo</button
-    >
-    <input
-      type="file"
-      accept="image/png,image/jpeg,image/webp,image/gif"
-      hidden
-      bind:this={upload}
-      on:change={load}
-    />
-    <div class="choices">
-      {#each [1, 2, 3, 4, 5] as n}
-        {@const file = "avatar" + n + ".jpg"}
+<div class="avatar-field">
+  <div class="avatar">
+    <div class="preview">
+      <img
+        src={custom || PUBLIC_IMAGES_URL + "/" + (typeof avatar === "string" ? avatar : "avatar1.jpg")}
+        alt="Selected avatar"
+      />
+    </div>
+    <div class="options">
+      <span class="label">Choose an avatar</span>
+      <div class="choices">
+        {#each [1, 2, 3, 4, 5] as n}
+          {@const file = "avatar" + n + ".jpg"}
+          <button
+            type="button"
+            class="preset"
+            aria-label={"Avatar " + n}
+            aria-pressed={avatar === file}
+            on:click={() => choose(file)}
+            ><img src={PUBLIC_IMAGES_URL + "/" + file} alt="" /></button
+          >
+        {/each}
         <button
           type="button"
-          aria-label={"Avatar " + n}
-          aria-pressed={avatar === file}
-          on:click={() => choose(file)}
-          ><img src={PUBLIC_IMAGES_URL + "/" + file} alt="" /></button
+          class="custom-choice"
+          class:selected={isCustom}
+          aria-label="Custom: upload your own photo"
+          aria-pressed={isCustom}
+          title="Custom: upload your own photo"
+          on:click={() => upload.click()}
         >
-      {/each}
+          <span class="custom-ring" aria-hidden="true">{isCustom ? "✓" : "+"}</span>
+          <span class="custom-caption">Custom</span>
+        </button>
+      </div>
+      <small class="hint">Preset or upload your own · JPG, PNG, WebP, GIF · max 5 MB</small>
     </div>
   </div>
+  <input
+    type="file"
+    accept="image/png,image/jpeg,image/webp,image/gif"
+    hidden
+    bind:this={upload}
+    on:change={load}
+  />
 </div>
-{#if error}<small role="alert">{error}</small>{/if}
+{#if error}<small class="error" role="alert">{error}</small>{/if}
 
 <style>
-  .avatar,
-  .choices {
+  .avatar-field {
+    display: grid;
+    gap: 6px;
+  }
+  .avatar {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     align-items: center;
   }
+  .preview {
+    flex-shrink: 0;
+    padding: 3px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e8c9cf, #d8b6a8);
+  }
+  .preview img {
+    display: block;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #fffdfa;
+  }
+  .options {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+  .label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #7b666c;
+  }
   .choices {
-    gap: 4px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
     flex-wrap: wrap;
   }
-  img {
-    width: 62px;
-    height: 62px;
+  .preset,
+  .custom-choice {
+    font: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .preset {
+    border: 2px solid transparent;
+    border-radius: 50%;
+    transition: border-color 150ms ease, transform 150ms ease;
+  }
+  .preset:hover {
+    transform: translateY(-1px);
+  }
+  .preset[aria-pressed="true"] {
+    border-color: #992a55;
+  }
+  .preset img {
+    display: block;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     object-fit: cover;
   }
-  button {
-    font: 550 13px system-ui;
-    cursor: pointer;
+  .custom-choice {
+    flex-direction: column;
+    gap: 3px;
+    padding: 0 2px;
     color: #862951;
-    background: none;
-    border: none;
-    padding: 5px 0;
   }
-  .choices button {
-    border: 2px solid transparent;
-    border-radius: 50%;
-    padding: 2px;
+  .custom-ring {
     display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px dashed #c99aa7;
+    background: #fff7f4;
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 500;
+    transition: border-color 150ms ease, background 150ms ease;
   }
-  .choices button[aria-pressed="true"] {
+  .custom-choice:hover .custom-ring {
     border-color: #992a55;
+    background: #fdeef1;
   }
-  .choices img {
-    width: 27px;
-    height: 27px;
+  .custom-choice.selected .custom-ring {
+    border: 1.5px solid #992a55;
+    background: #992a55;
+    color: #fff;
+    font-size: 14px;
+  }
+  .custom-caption {
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .hint {
+    color: #9a878c;
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+  .error {
+    color: #b23a3a;
+    font-size: 0.74rem;
   }
 </style>
