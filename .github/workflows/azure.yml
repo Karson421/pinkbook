@@ -33,7 +33,8 @@ jobs:
         run: PUBLIC_API_BASE_URL=/api PUBLIC_IMAGES_URL=/images npm run build
       - name: Assemble ARM64 deployment
         run: |
-          test -s frontend/build/index.html
+          test -s frontend/build/200.html
+          cp frontend/build/200.html frontend/build/index.html
           docker build -t ks-blog:$GITHUB_SHA backend
           mkdir bundle
           cp -R frontend/build bundle/site
