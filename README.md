@@ -1,12 +1,12 @@
 # Pinkbook
 
-[Live demo](https://pinkbook-20-89-97-249.sslip.io/) · [Case study](https://karson421.github.io/karson-portfolio/work/pinkbook/) · [Portfolio](https://karson421.github.io/karson-portfolio/)
+[Live demo](https://pinkbook-20-89-97-249.sslip.io/) · [Case study](https://karson421.github.io/portfolio/work/pinkbook/) · [Portfolio](https://karson421.github.io/portfolio/)
 
 Browse a community journal, find stories by title or author and publish posts from a personal writing space.
 
 **SvelteKit · Express · Node.js · SQLite**
 
-[![Pinkbook interface](https://karson421.github.io/karson-portfolio/assets/pinkbook.jpg)](https://pinkbook-20-89-97-249.sslip.io/)
+[![Pinkbook interface](https://karson421.github.io/portfolio/assets/pinkbook.jpg)](https://pinkbook-20-89-97-249.sslip.io/)
 
 ## Try it
 
