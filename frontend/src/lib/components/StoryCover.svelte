@@ -1,6 +1,8 @@
 <script>
   import { PUBLIC_IMAGES_URL } from "$env/static/public";
 
+  // Only bundled stories have generated variants. Uploads keep their original URL.
+  const covers = import.meta.glob("../covers/*.webp", { eager: true, import: "default", query: "?url" });
   export let article = {};
   export let category = "Journal";
   export let variant = "card";
@@ -8,7 +10,12 @@
   let failed = false;
 
   $: image = article?.image_path || article?.image_url || "";
-  $: imageUrl = image ? `${PUBLIC_IMAGES_URL}/${image.split("/").pop()}` : "";
+  $: file = image.split("/").pop();
+  $: imageUrl = image ? `${PUBLIC_IMAGES_URL}/${file}` : "";
+  $: base = file.endsWith(".jpg") ? file.slice(0, -4) : "";
+  $: small = covers[`../covers/${base}-720.webp`];
+  $: large = covers[`../covers/${base}-1280.webp`];
+  $: candidates = small && large ? `${small} 720w, ${large} 1280w` : undefined;
   $: showImage = !!imageUrl && !failed;
 
   $: title = (article?.title || "Untitled").trim();
@@ -23,6 +30,8 @@
   <img
     class="cover-img"
     src={imageUrl}
+    srcset={candidates}
+    sizes={candidates ? (variant === "card" ? "(max-width: 640px) calc(100vw - 48px), 360px" : "(max-width: 800px) 100vw, 760px") : undefined}
     alt=""
     loading={variant === "featured" ? undefined : "lazy"}
     fetchpriority={variant === "featured" ? "high" : undefined}
