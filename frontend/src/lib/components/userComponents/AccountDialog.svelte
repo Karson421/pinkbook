@@ -15,6 +15,7 @@
   export let mode = "login";
   let dialog,
     title,
+    firstField,
     error = "",
     busy = false,
     visible = false,
@@ -107,7 +108,13 @@
         .catch(
           () => (error = "Could not load your profile. Close and try again."),
         )
-        .finally(() => (loading = false));
+        .finally(async () => {
+          loading = false;
+          await tick();
+          firstField?.focus();
+        });
+    } else {
+      tick().then(() => firstField?.focus());
     }
     return () => {
       node.removeEventListener("click", backdrop);
@@ -174,6 +181,7 @@
       );
       $iconName = await (await call("/users/icon")).json();
       $logedIn = true;
+      try { dialog?.close(); } catch { /* already closed */ }
       $displayLogin = false;
       if (["/myArticles", "/articles/new"].includes(location.pathname))
         location.reload();
@@ -223,6 +231,7 @@
             >Username<input
               id="username"
               autocomplete="username"
+              bind:this={firstField}
               bind:value={username}
               minlength="3"
               maxlength="50"
@@ -235,6 +244,7 @@
               type="password"
               autocomplete="current-password"
               required
+              bind:this={firstField}
               bind:value={current}
             /></label
           >
@@ -435,6 +445,9 @@
   }
   summary {
     display: list-item;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 10px 0;
     cursor: pointer;
   }
   details label {
@@ -460,19 +473,20 @@
   input:focus,
   textarea:focus {
     border-color: #ae4073;
-    outline: 3px solid #f7ddea;
+    outline: 3px solid #ae4073;
+    outline-offset: 2px;
   }
   .field {
     position: relative;
     margin-top: -14px;
   }
   .field input {
-    padding-right: 48px;
+    padding-right: 52px;
   }
   .field button {
     position: absolute;
-    right: 3px;
-    top: 9px;
+    right: 1px;
+    top: 4px;
   }
   button {
     font: 550 14px system-ui;
@@ -480,8 +494,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 40px;
-    min-width: 40px;
+    min-height: 44px;
+    min-width: 44px;
     border: 0;
     border-radius: 12px;
     background: none;

@@ -35,7 +35,7 @@ Use a recent Node.js LTS release.
 
 1. In `backend/`, run `npm install`.
 2. Copy `backend/.env.example` to `backend/.env`.
-3. In `backend/`, run `npm start`. The app creates the database schema and seeds twelve fictional stories, four fictional local accounts, reader comments, and likes. An existing empty SQLite file is initialized too.
+3. In `backend/`, run `npm start`. The app creates the database schema and seeds 22 sample stories from six authoring accounts (the local demo account, three fictional contributors, and two short public-domain excerpts), ten fictional reader accounts, reader comments, and likes. An existing empty SQLite file is initialized too. Image attribution is recorded in `MEDIA-SOURCES.md`.
 4. In `frontend/`, run `npm install`.
 5. Copy `frontend/.env.example` to `frontend/.env`.
 6. In `frontend/`, run `npm run dev`.
@@ -43,7 +43,7 @@ Use a recent Node.js LTS release.
 
 The local demo login is **showcase** / **blog-showcase-demo**. This account and password exist only to make the local showcase easy to try. The additional reader names and all sample stories and comments are fictional. Seeding is idempotent and adds missing sample records to an existing local database without deleting user-created records. You can also register a separate local account. Local demo data is seeded outside production mode. Set `APP_MODE=production` or `NODE_ENV=production` for production behavior. Production requires a strong `JWT_KEY` and an explicit frontend origin. Sample content is opt-in through `SEED_SHOWCASE=true`.
 
-The article editor is local and does not need a TinyMCE cloud key. User-created article text is escaped before it is rendered as HTML.
+The article editor is local and does not need a TinyMCE cloud key. Authors can write a new story or edit their own published stories from **My stories** or the story page. User-created article text is escaped before it is rendered as HTML.
 
 ## Test
 

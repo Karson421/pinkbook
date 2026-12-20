@@ -128,6 +128,8 @@
     background: none;
     border: 0;
     padding: 2px;
+    min-width: 44px;
+    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -152,7 +154,7 @@
   }
   .custom-choice {
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     padding: 0 2px;
     color: #862951;
   }

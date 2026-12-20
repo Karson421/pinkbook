@@ -179,6 +179,8 @@
   .brand {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
     min-width: 120px;
     color: #89264e;
     text-decoration: none;
@@ -328,7 +330,7 @@
     .search-container-nav:empty {display:none}
   }
   .brand { color:#832146 }
-  .nav-option { min-height:42px; display:flex; align-items:center; box-sizing:border-box; border-radius:8px; }
+  .nav-option { min-height:44px; display:flex; align-items:center; box-sizing:border-box; border-radius:8px; }
   .nav-links.user-control { gap:10px }
   @media(max-width:420px) {
     nav {gap:4px}

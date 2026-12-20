@@ -79,11 +79,11 @@
 
 <svelte:window on:keydown={e=>{if(isOpen&&e.key==="Escape"){isOpen=false;triggerRef?.focus()}}}/>
 {#if !$logedIn}
-  <button aria-haspopup="dialog" class="userButton" on:click={toggleDisplayLogin}>Sign in</button>
+  <button type="button" aria-haspopup="dialog" class="userButton" on:click={toggleDisplayLogin}>Sign in</button>
 {:else}
   <div class="dropdown">
-    <button aria-label="My account" aria-expanded={isOpen} class="loggedIcon" on:click={toggleDropdown} bind:this={triggerRef}>
-      <img class="iconImg" src="{PUBLIC_IMAGES_URL}/{$iconName || 'avatar3.jpg'}" alt="User Icon" />
+    <button type="button" aria-label="My account" aria-expanded={isOpen} class="loggedIcon" on:click={toggleDropdown} bind:this={triggerRef}>
+      <img class="iconImg" src="{PUBLIC_IMAGES_URL}/{$iconName || 'avatar3.jpg'}" alt="" on:error={(event) => { if (!event.currentTarget.dataset.fallback) { event.currentTarget.dataset.fallback = "1"; event.currentTarget.src = `${PUBLIC_IMAGES_URL}/avatar1.jpg`; } }} />
     </button>
     <div class="dropdown-content" class:open={isOpen} bind:this={dropdownRef}>
       <button on:click={toggleDisplayEdit} class="dropdownButton">
@@ -102,7 +102,7 @@
 
 <style>
   .userButton {
-    min-height:42px;
+    min-height:44px;
     padding:0 17px;
     color:#782948;
     background:#fffafd;
@@ -122,9 +122,15 @@
   }
 
   .loggedIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
     background-color: transparent;
     border: none;
     padding: 0;
+    border-radius: 50%;
     cursor: pointer;
   }
 
@@ -154,7 +160,8 @@
 
   .dropdownButton {
     width: 100%;
-    padding: 12px 16px;
+    min-height: 44px;
+    padding: 10px 16px;
     text-align: left;
     background-color: transparent;
     border: none;
@@ -165,6 +172,8 @@
     cursor: pointer;
     transition: background-color 0.3s ease;
   }
+  .dropdownButton:disabled { opacity: .6; cursor: wait; }
+  .dropdown-content p[role="alert"] { margin: 6px 10px; }
 
   .dropdownButton:hover {
     background-color: #f0f0f0;

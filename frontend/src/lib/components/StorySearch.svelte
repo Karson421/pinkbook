@@ -58,10 +58,20 @@
       sentinel.scrollIntoView({block:'start'});
     }
   }
+  export function focusSearch() {
+    field?.focus();
+  }
   function keydown(event) {
-    if (event.key === 'Escape' && expanded && form?.contains(event.target)) {
+    if (event.key !== 'Escape' || !form?.contains(event.target)) return;
+    if (expanded) {
       expanded = false;
       form.querySelector('.toggle')?.focus();
+      return;
+    }
+    if (event.target === field && (searchQuery || exactDate)) {
+      event.preventDefault();
+      updateFilter();
+      field?.focus();
     }
   }
 </script>
@@ -103,10 +113,10 @@
   .sentinel { height:1px; scroll-margin-top:var(--header-gap) }
   form { position:sticky; top:var(--header-gap); z-index:28; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; max-width:1040px; margin:0 auto 28px; padding:10px; border:1px solid #e5ded3; border-radius:14px; background:rgba(255,255,255,.97); box-shadow:0 8px 26px rgba(52,44,34,.07); transition:max-width .25s ease,padding .25s ease,box-shadow .25s ease; }
   form.pinned { max-width:700px; padding:6px; box-shadow:0 12px 32px rgba(32,43,52,.14); backdrop-filter:blur(14px) }
-  form:focus-within { border-color:#ba7963; box-shadow:0 0 0 3px rgba(186,121,99,.12),0 12px 32px rgba(32,43,52,.1) }
+  form:focus-within { border-color:#ab4268; box-shadow:0 0 0 3px rgba(171,66,104,.22),0 12px 32px rgba(32,43,52,.1) }
   .search { display:flex; align-items:center; flex:1; gap:10px; min-width:0; padding:0 10px }
   svg { width:18px; height:18px; flex:none; fill:none; stroke:#8c9697; stroke-width:1.6 }
-  input { width:100%; min-width:0; border:0; outline:0; color:#273239; background:transparent; font:inherit; font-size:.85rem }
+  input { width:100%; min-width:0; min-height:44px; border:0; outline:0; color:#273239; background:transparent; font:inherit; font-size:.85rem }
   .options { display:flex; align-items:center; gap:5px }
   select,button { min-height:38px; border:0; border-radius:7px; padding:0 10px; color:#59646a; background:#f7f5f1; font:inherit; font-size:.78rem; cursor:pointer }
   .select-wrap { display:flex; align-items:center; gap:5px; color:#776e67; font-size:.72rem; white-space:nowrap }
@@ -116,22 +126,23 @@
   .toggle { display:none; background:#f3eee7; color:#5b4d45 }
   .pinned .toggle { display:block }
   .pinned:not(.expanded) .options { display:none }
-  .clear { padding:0; min-width:34px; font-size:1.3rem; background:transparent; color:#76304b }
+  .clear { padding:0; font-size:1.3rem; background:transparent; color:#76304b }
   input[type="search"]::-webkit-search-cancel-button { appearance:none }
   input { flex:1; width:0; min-width:0; }
-  .submit { background:#792640; min-height:42px }
+  .submit { background:#792640; min-height:44px }
   .submit:hover { background:#561832 }
   .submit svg { display:none; stroke:white; }
-  .direction { min-width:40px }
+  .direction { min-width:44px }
+  .clear { min-width:44px; min-height:44px }
   .pinned.expanded {max-width:920px}
   select { min-width:0; }
   .select-wrap select { cursor:pointer }
   @media (max-width:840px) {
     form {flex-wrap:wrap}
-    .search { flex-basis:100%; min-height:42px }
+    .search { flex-basis:100%; min-height:44px }
     .options { flex:1 }
     .select-wrap { flex:1; flex-direction:column; align-items:stretch; min-width:0 }
-    select,button {min-height:42px}
+    select,button {min-height:44px}
     .direction,.submit {align-self:flex-end}
     .pinned .search {flex:1 1 0}
     .pinned.expanded .options {order:3; flex-basis:100%}
@@ -141,7 +152,7 @@
     form { gap:6px }
     .search { gap:6px; padding:0 4px }
     .pinned .search svg,.pinned .submit span { display:none }
-    .pinned .submit { padding:0; min-width:42px }
+    .pinned .submit { padding:0; min-width:44px }
     .pinned .submit svg { display:block; margin:auto }
     .toggle {padding-inline:9px}
     .pinned input[type=date] {font-size:14px; padding:0; text-align:left}

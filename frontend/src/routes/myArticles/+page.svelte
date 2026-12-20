@@ -1,5 +1,5 @@
 <script>
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import StorySearch from "$lib/components/StorySearch.svelte";
   import StoryCover from "$lib/components/StoryCover.svelte";
   import { writable } from "svelte/store";
@@ -25,6 +25,10 @@
   let errorWindowMessage = "";
   let articleToDelete = null;
   let deleting = false;
+  let notice = "";
+  let noticeTimer;
+  let heading;
+  let searchBox;
 
   // Add sorting and filtering functionality
   let searchQuery = "";
@@ -44,7 +48,24 @@
 
   let pending;
   let loading = true;
-  onDestroy(() => pending?.abort());
+  onDestroy(() => {
+    pending?.abort();
+    clearTimeout(noticeTimer);
+  });
+
+  function showNotice(message) {
+    notice = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = ""), 3200);
+  }
+
+  async function clearSearch() {
+    searchQuery = "";
+    exactDate = "";
+    fetchMyArticles();
+    await tick();
+    searchBox?.focusSearch();
+  }
 
   /** Get user information */
   async function fetchUser() {
@@ -126,8 +147,9 @@
   }
 
   /** Delete article */
-  function confirmDeleteArticle(id) {
-    articleToDelete = id;
+  function confirmDeleteArticle(article) {
+    articleToDelete = article.id;
+    confirmMessage = `Delete “${article.title}”? This cannot be undone.`;
     showDeleteWindow = true;
   }
 
@@ -149,6 +171,13 @@
 
       if (response.ok) {
         articles = articles.filter((article) => article.id !== articleToDelete);
+        showNotice("Story deleted.");
+        deleting = false;
+        showDeleteWindow = false;
+        articleToDelete = null;
+        await tick();
+        heading?.focus({ preventScroll: true });
+        return;
       } else {
         errorWindowMessage = "Failed to delete article.";
         showErrorWindow = true;
@@ -175,6 +204,7 @@
 
   // Fetch user information first, then get articles when the component loads
   onMount(async () => {
+    try { sessionStorage.setItem("pinkbook:lastListUrl", "/myArticles"); } catch { /* storage unavailable */ }
     const currentUser = await fetchUser();
     if (currentUser) fetchMyArticles();
     else loading = false;
@@ -183,24 +213,26 @@
 </script>
 
 <svelte:head>
-  <title>My Articles</title>
+  <title>My stories — Pinkbook Journal</title>
 </svelte:head>
 
 <main class="library-shell">
   <header class="library-heading">
-    <p class="eyebrow">PINKBOOK JOURNAL <span>·</span> YOUR SPACE</p>
-    <h1>Your stories</h1>
-    <p>Read your published stories or start a new one.</p>
+    <p class="eyebrow">PINKBOOK JOURNAL <span aria-hidden="true">·</span> YOUR SPACE</p>
+    <h1 tabindex="-1" bind:this={heading}>Your stories</h1>
+    <p>Read your published stories, edit them, or start a new one.</p>
     {#if $logedIn}<a class="write" href="/articles/new">＋ Write a story</a>{/if}
   </header>
 
 {#if $logedIn}
-<StorySearch personal bind:searchQuery bind:filterBy bind:sortBy bind:order bind:exactDate on:change={fetchMyArticles} />
+<StorySearch bind:this={searchBox} personal bind:searchQuery bind:filterBy bind:sortBy bind:order bind:exactDate on:change={fetchMyArticles} />
 {/if}
+
+{#if notice}<div class="notice" role="status">{notice}</div>{/if}
 
 {#if $logedIn && articles.length > 0}
   <div class="articles" aria-busy={loading}>
-    {#each articles as article}
+    {#each articles as article (article.id)}
       <div class="article">
         <a href={`/articles/${article.id}`}>
           <div class="article-cover">
@@ -215,7 +247,10 @@
           </div>
         </a>
         <div class="button-container">
-          <button class="delete-button" aria-label={"Delete " + article.title} on:click={() => confirmDeleteArticle(article.id)}>
+          <a class="edit-link" href={`/articles/new?edit=${article.id}`} aria-label={"Edit " + article.title}>
+            Edit
+          </a>
+          <button type="button" class="delete-button" aria-label={"Delete " + article.title} on:click={() => confirmDeleteArticle(article)}>
             Delete
           </button>
         </div>
@@ -227,13 +262,13 @@
     <p class="no-articles" role="status">Loading your stories…</p>
   {:else if searchQuery || exactDate}
     <div class="no-articles">No stories match your search.
-      <button class="signin" on:click={() => { searchQuery = ""; exactDate = ""; fetchMyArticles(); }}>Clear search</button>
+      <button type="button" class="signin" on:click={clearSearch}>Clear search</button>
     </div>
   {:else}
     <p class="no-articles">Your published stories will appear here. <a href="/articles/new">Write your first story →</a></p>
   {/if}
 {:else}
-  <p class="no-articles"><button class="signin" on:click={()=>displayLogin.set(true)}>Sign in to view your stories →</button></p>
+  <p class="no-articles"><button type="button" class="signin" on:click={()=>displayLogin.set(true)}>Sign in to view your stories →</button></p>
 {/if}
 
 </main>
@@ -251,12 +286,15 @@
 {/if}
 
 <style>
-  .signin {cursor:pointer;color:#742646;border:none;background:none;font:inherit;padding:12px;}
+  .signin {cursor:pointer;color:#742646;border:none;background:none;font:inherit;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;}
+  .signin:hover {background:#f6e6ec}
   .library-shell { box-sizing: border-box; width: 100%; max-width: 1200px; margin: 0 auto; padding: 42px 32px 80px; }
   .library-heading { margin: 0 0 26px; }
   .eyebrow { margin: 0 0 10px; color: #6b564a; font-size: .68rem; font-weight: 700; letter-spacing: .16em; }
   .eyebrow span { padding: 0 6px; color: #d18a75; }
   .library-heading h1 { margin: 0 0 8px; color: #202b34; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.045em; }
+  .library-heading h1:focus { outline: none; }
+  .notice { position: fixed; z-index: 80; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 14px 22px; border-radius: 28px; background: #33252b; color: white; font-size: .88rem; box-shadow: 0 10px 30px rgba(32, 22, 26, .2); pointer-events: none; }
   .library-heading > p:last-of-type { margin: 0; color: #687378; font-size: .9rem; }
   .articles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .article { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid #e9e5dd; border-radius: 6px; background: white; transition: transform .2s ease, box-shadow .2s ease; }
@@ -270,10 +308,13 @@
   .article h2 { display: -webkit-box; overflow: hidden; margin: 0 0 9px; color: #26353b; font-family: Georgia, "Times New Roman", serif; font-size: 1.25rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .article-meta { margin: 0 0 12px; color: #626e6c; font-size: .72rem; }
   .article-preview { display: -webkit-box; overflow: hidden; color: #667276; font-size: .84rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-  .button-container { display: flex; justify-content: flex-end; padding: 0 18px 16px; }
-  .delete-button { padding: 8px 13px; border: 1px solid #eadbd3; border-radius: 4px; background: #fff9f5; color: #985d4d; font: inherit; font-size: .75rem; cursor: pointer; }
+  .button-container { display: flex; justify-content: flex-end; gap: 8px; padding: 0 18px 16px; }
+  .edit-link, .delete-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 15px; border: 1px solid #e3ddd5; border-radius: 8px; background: #fff; color: #35454b; font: inherit; font-size: .78rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .edit-link:hover { background: #f5f1ea; border-color: #d5c9bd; }
+  .delete-button { border-color: #eadbd3; background: #fff9f5; color: #985d4d; }
   .delete-button:hover { background: #f6e6df; }
   .no-articles { max-width: 560px; margin: 36px auto; padding: 28px; border: 1px solid #e9e5dd; background: #fff; color: #687378; text-align: center; }
+  .no-articles a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #872547; font-weight: 600; }
   @media (max-width: 900px) { .articles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) {
     .library-shell { padding: 28px 16px 64px; }
@@ -288,7 +329,7 @@
   .article-meta {font-size:.8rem}
   .articles[aria-busy="true"] {opacity:.65}
   .article-preview {overflow-wrap:anywhere}
-  .delete-button {min-height:40px}
+  .edit-link, .delete-button {min-height:44px}
   @media(min-width:690px){.write{position:absolute;right:0;bottom:0}}
   @media(max-width:689px){.write{margin-top:16px}}
 </style>

@@ -8,8 +8,10 @@
   export let variant = "card";
 
   let failed = false;
+  let lastImage;
 
   $: image = article?.image_path || article?.image_url || "";
+  $: if (image !== lastImage) { lastImage = image; failed = false; }
   $: file = image.split("/").pop();
   $: imageUrl = image ? `${PUBLIC_IMAGES_URL}/${file}` : "";
   $: base = file.endsWith(".jpg") ? file.slice(0, -4) : "";
@@ -22,8 +24,6 @@
   $: initial = title ? title.charAt(0).toUpperCase() : "P";
   $: issue = String((Array.from(title).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 89) + 10).padStart(2, "0");
   $: palette = Array.from(title + category).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5;
-
-  $: if (article) failed = false;
 </script>
 
 {#if showImage}
@@ -34,6 +34,7 @@
     sizes={candidates ? (variant === "card" ? "(max-width: 640px) calc(100vw - 48px), 360px" : "(max-width: 800px) 100vw, 760px") : undefined}
     alt=""
     loading={variant === "featured" ? undefined : "lazy"}
+    decoding="async"
     fetchpriority={variant === "featured" ? "high" : undefined}
     on:error={() => (failed = true)}
   />

@@ -27,7 +27,7 @@
 
   import { getExcerpt, formatDate } from "$lib/utils/story";
   import { PUBLIC_API_BASE_URL } from "$env/static/public";
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import { replaceState } from "$app/navigation";
   import StorySearch from "$lib/components/StorySearch.svelte";
   import StoryCover from "$lib/components/StoryCover.svelte";
@@ -42,6 +42,7 @@
   let exactDate = "";
   let order = "DESC";
   let loading = false;
+  let searchBox;
   let loadError = data.initialLoadError
     ? "Stories couldn’t load. Check your connection and try again."
     : "";
@@ -75,7 +76,24 @@
   onMount(() => {
     checkLogin();
     restoreFiltersFromUrl();
+    rememberListUrl();
   });
+
+  function rememberListUrl() {
+    try {
+      sessionStorage.setItem("pinkbook:lastListUrl", window.location.pathname + window.location.search);
+    } catch {
+      // Storage unavailable: the story page falls back to the home link.
+    }
+  }
+
+  async function clearSearch() {
+    searchQuery = "";
+    exactDate = "";
+    fetchArticles();
+    await tick();
+    searchBox?.focusSearch();
+  }
 
   // Filters live in the URL so a filtered view can be shared, reloaded or reached with Back.
   function restoreFiltersFromUrl() {
@@ -110,6 +128,7 @@
     } catch {
       // History updates are best-effort; filtering still works without them.
     }
+    rememberListUrl();
   }
 
   async function checkLogin() {
@@ -204,7 +223,7 @@
 <main class="home-shell">
   <section class="intro" aria-labelledby="home-title">
     <div class="intro-copy">
-      <p class="eyebrow">PINKBOOK JOURNAL <span>·</span> COMMUNITY</p>
+      <p class="eyebrow">PINKBOOK JOURNAL <span aria-hidden="true">·</span> COMMUNITY</p>
       <h1 id="home-title">A little more room for <em>curiosity.</em></h1>
       <p class="intro-text">
         Notes on places, culture, wellbeing, and the everyday details that make life feel richer.
@@ -251,7 +270,7 @@
       <span class="story-count" aria-live="polite">{articles.length} {articles.length === 1 ? "story" : "stories"}</span>
     </div>
 
-    <StorySearch bind:searchQuery bind:filterBy bind:sortBy bind:order bind:exactDate on:change={fetchArticles} />
+    <StorySearch bind:this={searchBox} bind:searchQuery bind:filterBy bind:sortBy bind:order bind:exactDate on:change={fetchArticles} />
 
     {#if loadError}
       <div class="empty-state" role="alert">
@@ -263,7 +282,7 @@
     {:else if articles.length === 0}
       <div class="empty-state">
         <p>No stories match that search yet.</p>
-        <button class="text-link" type="button" on:click={() => { searchQuery = ""; exactDate = ""; fetchArticles(); }}>Clear search</button>
+        <button class="text-link" type="button" on:click={clearSearch}>Clear search</button>
       </div>
     {:else}
       {#if loading}<span class="sr-only" role="status">Updating stories…</span>{/if}
@@ -292,7 +311,7 @@
 </main>
 
 <style>
-  .writer-demo { background:#792640; color:white; border:0; border-radius:24px; padding:13px 18px; font-weight:600; cursor:pointer; }
+  .writer-demo { min-height:44px; background:#792640; color:white; border:0; border-radius:24px; padding:12px 18px; font-weight:600; cursor:pointer; }
   .intro-note small { display:block; margin-top:12px; color:#963d32; }
 
   :global(body) { background: #f8f7f4; color: #202b34; }
@@ -385,7 +404,7 @@
   .story-grid[aria-busy="true"] {opacity:.65}
   .card-meta span:first-child {overflow-wrap:anywhere}
   .card-meta span:last-child {flex:none}
-  .text-link, .intro-note a {display:inline-flex;align-items:center;min-height:42px}
+  .text-link, .intro-note a {display:inline-flex;align-items:center;min-height:44px}
   @media(max-width:600px) {
     .intro { gap:0 }
     .intro-copy {padding-bottom:0}
