@@ -57,18 +57,19 @@
   }
 
   afterNavigate(({ from }) => {
-    if (from && (from.url.pathname === "/" || from.url.pathname === "/myArticles")) {
+    const fromPath = from?.url?.pathname;
+    if (fromPath === "/" || fromPath === "/myArticles") {
       let target = null;
       try {
         // Home keeps its active filters in the address bar via replaceState, which
         // SvelteKit's `from.url` does not reflect, so read the remembered list URL.
         const stored = sessionStorage.getItem("pinkbook:lastListUrl");
         const saved = stored && sameOriginList(stored);
-        if (saved && saved.pathname === from.url.pathname) target = saved;
+        if (saved && saved.pathname === fromPath) target = saved;
       } catch {
         // Storage unavailable: fall back to the unfiltered list.
       }
-      if (!target) target = sameOriginList(from.url.href);
+      if (!target && from?.url?.href) target = sameOriginList(from.url.href);
       if (target) setBackTarget(target, true);
     } else if (!preferHistoryBack) {
       restoreBackTarget();
