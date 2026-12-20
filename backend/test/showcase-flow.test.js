@@ -156,14 +156,24 @@ test("fresh empty SQLite file supports the complete local blog flow", async (t) 
   assert.equal(seededComment.userLiked, false);
   assert.equal(typeof seededComment.likes, "number");
   for (let i = 0; i < 2; i++) {
-    assert.equal((await fetch(likeUrl, { method: "POST", headers: readerHeaders })).status, 200);
+    const likeResponse = await fetch(likeUrl, { method: "POST", headers: readerHeaders });
+    assert.equal(likeResponse.status, 200);
+    const payload = await likeResponse.json();
+    assert.equal(payload.liked, true);
+    assert.equal(payload.likes, seededComment.likes + 1);
   }
   const likedNote = await loadNote(readerHeaders);
   assert.equal(likedNote.userLiked, true);
   assert.equal(likedNote.likes, seededComment.likes + 1);
   assert.equal((await loadNote({})).userLiked, false);
-  assert.equal((await fetch(likeUrl, { method: "DELETE", headers: readerHeaders })).status, 204);
+  const unlikeResponse = await fetch(likeUrl, { method: "DELETE", headers: readerHeaders });
+  assert.equal(unlikeResponse.status, 200);
+  assert.deepEqual(await unlikeResponse.json(), { liked: false, likes: seededComment.likes });
   assert.equal((await loadNote(readerHeaders)).likes, seededComment.likes);
+  const wildcardResults = await (await fetch(`${server.baseUrl}/api/articles?filterBy=all&search=${encodeURIComponent("%")}`)).json();
+  assert.equal(wildcardResults.length, 0);
+  const allFieldResults = await (await fetch(`${server.baseUrl}/api/articles?filterBy=all&search=${encodeURIComponent("ferry")}`)).json();
+  assert.equal(allFieldResults.length, 1);
   const day = initialArticles[0].date_time.slice(0, 10);
   const dateResults = await fetch(`${server.baseUrl}/api/articles?filterBy=date_time&exactDate=${day}&search=unused-old-filter`);
   const sameDay = await dateResults.json();

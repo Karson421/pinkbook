@@ -96,9 +96,11 @@
     }
   }
 
-  function updateLike(id, liked) {
+  function updateLike(id, liked, likes) {
     notes = notes.map(note => note.id === id ? {
-      ...note, userLiked:liked, likes:Math.max(0,(note.likes || 0) + (liked ? 1 : -1))
+      ...note,
+      userLiked: liked,
+      likes: typeof likes === "number" ? likes : Math.max(0, (note.likes || 0) + (liked ? 1 : -1))
     } : note);
   }
 </script>

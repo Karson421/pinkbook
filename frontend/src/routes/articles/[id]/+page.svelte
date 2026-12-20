@@ -20,6 +20,18 @@
   let liking = false;
   let checking = false;
   let likeError = "";
+  let lastArticleId;
+
+  // The route component is reused when navigating between two stories.
+  $: if (article?.id && article.id !== lastArticleId) {
+    const firstVisit = lastArticleId === undefined;
+    lastArticleId = article.id;
+    liked = false;
+    likeError = "";
+    checking = false;
+    liking = false;
+    if (!firstVisit && $logedIn) void loadSession();
+  }
 
   onMount(() => {
     if (!article) return;
@@ -198,14 +210,14 @@
   .back-link { display: inline-flex; gap: 8px; margin-bottom: 30px; color: #657077; font-size: 0.82rem; text-decoration: none; }
   .back-link:hover { color: #a2604d; }
   .story-header { max-width: 760px; margin: 0 auto 30px; text-align: center; }
-  .eyebrow { margin: 0 0 14px; color: #8b6d5f; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; }
+  .eyebrow { margin: 0 0 14px; color: #6b564a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; }
   .eyebrow span { padding: 0 7px; color: #d18a75; }
   .story-header h1, .not-found h1 { margin: 0 auto 21px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 400; letter-spacing: -0.045em; line-height: 1.08; }
   .byline { display: flex; justify-content: center; align-items: center; gap: 11px; text-align: left; }
   .byline img { width: 42px; height: 42px; border: 2px solid white; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 7px rgba(0,0,0,.08); }
   .byline > div { display: flex; flex-direction: column; gap: 4px; }
   .author-name { color: #39464c; font-size: 0.82rem; font-weight: 700; }
-  .story-date { color: #7b8587; font-size: 0.71rem; }
+  .story-date { color: #5c676a; font-size: 0.71rem; }
   .story-date span { padding: 0 5px; color: #bc7660; }
   .cover-image { height: clamp(230px, 34vw, 400px); overflow: hidden; margin: 0 0 34px; border: 1px solid #e9e5dd; border-radius: 7px; background: #eee9e0; }
   .cover-image :global(img), .cover-image :global(.editorial-cover) { width: 100%; height: 100%; }
@@ -213,9 +225,9 @@
   .story-layout { display: grid; grid-template-columns: minmax(0, 680px) 200px; justify-content: center; gap: 55px; }
   .story-body { min-width: 0; }
   .prose { color: #424e54; font-family: Georgia, "Times New Roman", serif; font-size: 1.16rem; line-height: 1.9; }
-  .prose p { margin: 0 0 1.4em; }
+  .prose p { margin: 0 0 1.4em; white-space: pre-line; }
   .story-actions { align-self: start; position: sticky; top: 108px; padding: 18px 16px; border: 1px solid #e8e2d9; border-radius: 6px; background: #fff; }
-  .aside-label { margin-bottom: 12px; color: #778184; font-size: 0.72rem; }
+  .aside-label { margin-bottom: 12px; color: #5c676a; font-size: 0.72rem; }
   .story-actions button { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid #eadbd3; border-radius: 4px; padding: 9px 11px; background: #fff9f5; color: #9f5d4c; font: inherit; font-size: 0.8rem; cursor: pointer; }
   .story-actions button span:first-child { font-size: 1.15rem; }
   .story-actions button.liked { background:#fae5ef; color:#872547; border-color:#e3b7c6 }
@@ -224,7 +236,7 @@
   .conversation-heading { margin-bottom: 18px; }
   .conversation-heading .eyebrow { margin-bottom: 8px; }
   .conversation-heading h2 { margin-bottom: 7px; font-family: Georgia, "Times New Roman", serif; font-size: 1.85rem; font-weight: 400; letter-spacing: -0.03em; }
-  .conversation-heading > p:last-child { color: #758083; font-size: 0.86rem; }
+  .conversation-heading > p:last-child { color: #5f6b6e; font-size: 0.86rem; }
   .not-found { max-width: 620px; margin: 120px auto; padding: 52px 28px; border: 1px solid #e9e5dd; background: #fff; text-align: center; }
   .not-found h1 { font-size: 2.6rem; }
   .not-found > p:not(.eyebrow) { margin-bottom: 21px; color: #687378; }

@@ -193,7 +193,7 @@
 
   .brand-caption {
     margin-top: 5px;
-    color: #9a7665;
+    color: #6f6157;
     font-size: 0.52rem;
     font-weight: 700;
     letter-spacing: 0.2em;

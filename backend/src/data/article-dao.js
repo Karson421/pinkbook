@@ -4,8 +4,12 @@ import { getDatabase } from "./database.js";
 import { updateDatabase } from "./util.js";
 import fs from "fs";
 import path from "path";
-const PUBLIC_IMAGES_URL = process.env.PUBLIC_IMAGES_URL || "http://localhost:3000/images";
+const PUBLIC_IMAGES_URL = process.env.PUBLIC_IMAGES_URL || "http://localhost:3030/images";
 const PUBLIC_IMAGES_PATH = path.join(process.cwd(), "public/images");
+// Escape LIKE wildcards so a search for "%" or "_" is treated as literal text.
+function escapeLike(value) {
+  return String(value).replace(/[\\%_]/g, "\\$&");
+}
 /**
  * GET All Articles(search&sort)
  * @param {string} search 
@@ -45,30 +49,36 @@ export async function getAllArticles(
   if (!userId) query += " AND NOT EXISTS (SELECT 1 FROM demo_copies WHERE article_id=a.id)";
   let params = [];
 
-  // Handle precise search (remove Unicode quotes & spaces)
-  if (filterBy !== "date_time" && searchText.startsWith('"') && searchText.endsWith('"')) {
-    // Remove quotes and trim spaces
-    const exactSearch = searchText.slice(1, -1).trim();
+  // Handle precise search (quoted phrase matches whole words only)
+  const isExact = searchText.length >= 2 && searchText.startsWith('"') && searchText.endsWith('"');
+  const term = isExact ? searchText.slice(1, -1).trim() : searchText;
+  const fuzzyPattern = `%${escapeLike(term)}%`;
+  const exactPattern = `% ${escapeLike(term)} %`;
 
+  if (filterBy !== "date_time" && isExact && term) {
     if (filterBy === "title") {
-      // Precisely match whole words
-      query += ` AND LOWER(' ' || a.title || ' ') LIKE LOWER(?)`;
-      // Ensure the search matches whole words
-      params.push(`% ${exactSearch} %`);
+      query += ` AND LOWER(' ' || a.title || ' ') LIKE LOWER(?) ESCAPE '\\'`;
+      params.push(exactPattern);
     } else if (filterBy === "username") {
-      // Let SQLite replace _ with and ensure whole word matching
-      query += ` AND LOWER(' ' || REPLACE(u.username, '_', ' ') || ' ') LIKE LOWER(?)`;
-      params.push(`% ${exactSearch} %`);
+      query += ` AND LOWER(' ' || REPLACE(u.username, '_', ' ') || ' ') LIKE LOWER(?) ESCAPE '\\'`;
+      params.push(exactPattern);
+    } else if (filterBy === "all") {
+      query += ` AND (LOWER(' ' || a.title || ' ') LIKE LOWER(?) ESCAPE '\\' OR LOWER(' ' || REPLACE(u.username, '_', ' ') || ' ') LIKE LOWER(?) ESCAPE '\\')`;
+      params.push(exactPattern, exactPattern);
     }
   }
-  // Handle fuzzy search (still replace _ with )
+  // Handle fuzzy search (usernames show "_" as a space)
   else if (filterBy === "username") {
-    query += ` AND LOWER(REPLACE(u.username, '_', ' ')) LIKE LOWER(?)`;
-    params.push(`%${searchText}%`);
+    query += ` AND LOWER(REPLACE(u.username, '_', ' ')) LIKE LOWER(?) ESCAPE '\\'`;
+    params.push(fuzzyPattern);
+  }
+  else if (filterBy === "all") {
+    query += ` AND (LOWER(a.title) LIKE LOWER(?) ESCAPE '\\' OR LOWER(REPLACE(u.username, '_', ' ')) LIKE LOWER(?) ESCAPE '\\')`;
+    params.push(fuzzyPattern, fuzzyPattern);
   }
   else if (filterBy !== "date_time") {
-    query += ` AND LOWER(a.title) LIKE LOWER(?)`;
-    params.push(`%${searchText}%`);
+    query += ` AND LOWER(a.title) LIKE LOWER(?) ESCAPE '\\'`;
+    params.push(fuzzyPattern);
   }
 
 

@@ -1,7 +1,7 @@
 <script>
-  import { onMount, tick, createEventDispatcher } from 'svelte';
+  import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   export let searchQuery = '';
-  export let filterBy = 'title';
+  export let filterBy = 'all';
   export let sortBy = 'date_time';
   export let order = 'DESC';
   export let exactDate = '';
@@ -21,11 +21,22 @@
   });
   let field;
   let form;
+  let debounceTimer;
 
   async function apply() {
+    clearTimeout(debounceTimer);
     await tick();
     dispatch('change');
   }
+
+  function scheduleSearch() {
+    if (filterBy === 'date_time') return;
+    clearTimeout(debounceTimer);
+    if (!searchQuery.trim()) { apply(); return; }
+    debounceTimer = setTimeout(apply, 250);
+  }
+
+  onDestroy(() => clearTimeout(debounceTimer));
   function updateFilter() {
     searchQuery = '';
     exactDate = '';
@@ -62,7 +73,7 @@
     {#if filterBy === 'date_time'}
       <input bind:this={field} aria-label="Filter by date" type="date" bind:value={exactDate} on:change={apply} />
     {:else}
-      <input bind:this={field} aria-label={personal ? 'Search your stories' : 'Search stories'} type="search" bind:value={searchQuery} placeholder={filterBy === 'username' ? 'Writer name' : 'Story title'} enterkeyhint="search" />
+      <input bind:this={field} aria-label={personal ? 'Search your stories' : 'Search stories'} type="search" bind:value={searchQuery} on:input={scheduleSearch} placeholder={filterBy === 'username' ? 'Writer name' : filterBy === 'all' ? 'Search title or writer' : 'Story title'} enterkeyhint="search" />
     {/if}
     {#if searchQuery || exactDate}
       <button class="clear" type="button" aria-label="Clear search" on:click={clear}>×</button>
@@ -70,6 +81,7 @@
   </div>
   <div class="options">
     <label class="select-wrap"><span>Search by</span><select aria-label="Search field" bind:value={filterBy} on:change={updateFilter}>
+      {#if !personal}<option value="all">All</option>{/if}
       <option value="title">Title</option>
       {#if !personal}<option value="username">Writer</option>{/if}
       <option value="date_time">Date</option>

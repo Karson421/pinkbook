@@ -28,6 +28,7 @@
   import { getExcerpt, formatDate } from "$lib/utils/story";
   import { PUBLIC_API_BASE_URL } from "$env/static/public";
   import { onMount, onDestroy } from "svelte";
+  import { replaceState } from "$app/navigation";
   import StorySearch from "$lib/components/StorySearch.svelte";
   import StoryCover from "$lib/components/StoryCover.svelte";
   import { iconName, logedIn } from "$lib/store/userStore";
@@ -36,7 +37,7 @@
 
   let articles = data.articles ?? [];
   let searchQuery = "";
-  let filterBy = "title";
+  let filterBy = "all";
   let sortBy = "date_time";
   let exactDate = "";
   let order = "DESC";
@@ -73,7 +74,43 @@
 
   onMount(() => {
     checkLogin();
+    restoreFiltersFromUrl();
   });
+
+  // Filters live in the URL so a filtered view can be shared, reloaded or reached with Back.
+  function restoreFiltersFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    let changed = false;
+    const q = params.get("q");
+    if (q !== null) { searchQuery = q; changed = true; }
+    const by = params.get("by");
+    if (["all", "title", "username", "date_time"].includes(by)) { filterBy = by; changed = true; }
+    const sort = params.get("sort");
+    if (["date_time", "title", "username"].includes(sort)) { sortBy = sort; changed = true; }
+    const ord = params.get("order");
+    if (ord === "ASC" || ord === "DESC") { order = ord; changed = true; }
+    const date = params.get("date");
+    if (date) { exactDate = date; changed = true; }
+    if (changed) fetchArticles();
+  }
+
+  function syncFiltersToUrl() {
+    const params = new URLSearchParams();
+    if (filterBy === "date_time") {
+      if (exactDate) params.set("date", exactDate);
+    } else if (searchQuery.trim()) {
+      params.set("q", searchQuery.trim());
+    }
+    if (filterBy !== "all") params.set("by", filterBy);
+    if (sortBy !== "date_time") params.set("sort", sortBy);
+    if (order !== "DESC") params.set("order", order);
+    const query = params.toString();
+    try {
+      replaceState(query ? `/?${query}` : "/", { keepFocus: true, noScroll: true });
+    } catch {
+      // History updates are best-effort; filtering still works without them.
+    }
+  }
 
   async function checkLogin() {
     try {
@@ -104,7 +141,7 @@
     restore: (saved) => {
       if (!saved) return;
       ({ searchQuery, filterBy, sortBy, exactDate, order } = saved);
-      if (searchQuery || exactDate || sortBy !== "date_time" || order !== "DESC") fetchArticles();
+      if (searchQuery || exactDate || filterBy !== "all" || sortBy !== "date_time" || order !== "DESC") fetchArticles();
     }
   };
 
@@ -117,6 +154,7 @@
     const { signal } = pending;
     loading = true;
     loadError = "";
+    syncFiltersToUrl();
     const queryParams = new URLSearchParams({
       search: filterBy === "date_time" ? "" : searchQuery.trim(),
       filterBy,
@@ -261,7 +299,7 @@
   .home-shell { max-width: 1180px; margin: 0 auto; padding: 44px 32px 36px; }
   .intro { min-height: 272px; display: grid; grid-template-columns: 1.3fr 0.7fr; align-items: center; gap: 40px; margin-bottom: 36px; }
   .intro-copy { max-width: 650px; padding: 20px 0 24px; }
-  .eyebrow { margin: 0 0 14px; color: #813851; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; }
+  .eyebrow { margin: 0 0 14px; color: #6e5549; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; }
   .eyebrow span { padding: 0 7px; color: #d18a75; }
   h1, h2, h3, p { margin-top: 0; }
   .intro h1 { max-width: 620px; margin-bottom: 14px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 5vw, 4.5rem); font-weight: 400; letter-spacing: -0.055em; line-height: 1.02; }
@@ -291,7 +329,7 @@
   .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 18px; }
   .section-heading .eyebrow { margin-bottom: 8px; }
   .section-heading h2 { margin-bottom: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 400; letter-spacing: -0.035em; }
-  .story-count { padding-bottom: 5px; color: #737b7d; font-size: 0.8rem; }
+  .story-count { padding-bottom: 5px; color: #5c676a; font-size: 0.8rem; }
   .story-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
   .story-card { min-width: 0; overflow: hidden; border: 1px solid #e9e5dd; border-radius: 6px; background: #fff; transition: transform 180ms ease, box-shadow 180ms ease; }
   .story-card:hover { box-shadow: 0 14px 30px rgba(42, 39, 33, 0.09); transform: translateY(-3px); }
@@ -309,7 +347,7 @@
   .card-read { font-size: 0.74rem; }
   .status-message, .empty-state { padding: 36px 0; color: #687378; }
   .empty-state p { margin-bottom: 12px; }
-  .home-footer { display: flex; justify-content: space-between; margin-top: 72px; border-top: 1px solid #e4dfd6; padding-top: 18px; color: #7e8582; font-size: 0.73rem; letter-spacing: 0.03em; }
+  .home-footer { display: flex; justify-content: space-between; margin-top: 72px; border-top: 1px solid #e4dfd6; padding-top: 18px; color: #5f6a68; font-size: 0.73rem; letter-spacing: 0.03em; }
   .home-footer span:first-child { color: #872547; font-weight: 700; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   :global(a:focus-visible), :global(button:focus-visible), :global(input:focus-visible), :global(select:focus-visible) { outline: 3px solid #d58a73; outline-offset: 3px; }

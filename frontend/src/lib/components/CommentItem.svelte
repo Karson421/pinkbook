@@ -55,8 +55,30 @@
   }
 
   async function react() {
-    const liked = !comment.userLiked;
-    if (await change(url + "/like", liked ? "POST" : "DELETE")) updateLike(comment.id, liked);
+    if (busy || loading || !signedIn()) return;
+    const previous = comment.userLiked;
+    const liked = !previous;
+    // Optimistic: show the reaction immediately, roll back if the request fails.
+    busy = true;
+    failure = "";
+    updateLike(comment.id, liked);
+    try {
+      const response = await fetch(url + "/like", { method: liked ? "POST" : "DELETE", credentials: "include" });
+      if (response.status === 401) {
+        updateLike(comment.id, previous);
+        logedIn.set(false);
+        displayLogin.set(true);
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const result = await response.json().catch(() => null);
+      if (result && typeof result.likes === "number") updateLike(comment.id, !!result.liked, result.likes);
+    } catch {
+      updateLike(comment.id, previous);
+      failure = "Couldn’t save that change. Please try again.";
+    } finally {
+      busy = false;
+    }
   }
 
   function remove() {
@@ -89,7 +111,7 @@
   </header>
   <p>{#if comment.parent_username}<span>@{comment.parent_username} </span>{/if}{comment.content}</p>
   <div class="actions">
-    <button on:click={() => act(react)} disabled={loading || busy} aria-pressed={!!comment.userLiked}
+    <button on:click={react} disabled={loading || busy} aria-pressed={!!comment.userLiked}
       aria-label={`Like comment by ${comment.username}, ${comment.likes || 0} likes`}>
       <Heart size={17} fill={comment.userLiked ? "currentColor" : "none"} /> {comment.likes || 0}
     </button>

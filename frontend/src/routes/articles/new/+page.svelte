@@ -29,6 +29,39 @@
   // Store user information
   let user = writable(null);
 
+  // Local draft so a refresh, tab close or sign-in never loses an unfinished story.
+  const DRAFT_KEY = "pinkbook:draft:v1";
+  let hydrated = false;
+  let draftStatus = "";
+  let saveTimer;
+
+  function scheduleDraftSave() {
+    if (!hydrated || publishedId) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        if (title.trim() || content.trim()) {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, content }));
+          draftStatus = "Draft saved on this device";
+        } else {
+          localStorage.removeItem(DRAFT_KEY);
+          draftStatus = "";
+        }
+      } catch {
+        draftStatus = "";
+      }
+    }, 300);
+  }
+
+  $: { title; content; scheduleDraftSave(); }
+
+  function handleBeforeUnload(event) {
+    if (!publishedId && (title.trim() || content.trim())) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  }
+
   //Get current user
   async function fetchUser() {
     try {
@@ -63,8 +96,20 @@
 
   onMount(() => {
     fetchUser();
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        if (!title && typeof saved.title === "string") title = saved.title;
+        if (!content && typeof saved.content === "string") content = saved.content;
+        if (title || content) draftStatus = "Draft restored from this device";
+      }
+    } catch {
+      localStorage.removeItem(DRAFT_KEY);
+    }
+    hydrated = true;
     // 清理预览URL
     return () => {
+      clearTimeout(saveTimer);
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl);
       }
@@ -103,6 +148,9 @@
         throw new Error(data.error || "Could not publish this article.");
       }
       publishedId = (await response.json()).id;
+      clearTimeout(saveTimer);
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+      draftStatus = "";
       windowMessage = "Your story is published. Open it to see how it looks.";
       showWindow = true;
     } catch (error) {
@@ -170,6 +218,7 @@
   }
 </script>
 
+<svelte:window on:beforeunload={handleBeforeUnload} />
 <svelte:head><title>Write a story · Pinkbook Journal</title></svelte:head>
 
 {#if $logedIn}
@@ -241,6 +290,7 @@
       {/if}
     </div>
     {#if validation}<p role="alert">{validation}</p>{/if}
+    {#if draftStatus}<p class="field-note" role="status">{draftStatus}</p>{/if}
     <button class="publish-button" on:click={handleSubmit} disabled={publishing || !!publishedId}>
       {publishing ? "Publishing…" : "Publish story"}
     </button>
@@ -293,7 +343,7 @@
   :global(body) { background: #f8f7f4; }
 
   .form-heading { margin-bottom: 6px; }
-  .form-heading .eyebrow, .login-prompt .eyebrow { margin: 0 0 12px; color: #8b6d5f; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; text-align: left; }
+  .form-heading .eyebrow, .login-prompt .eyebrow { margin: 0 0 12px; color: #6b564a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; text-align: left; }
   .form-heading .eyebrow span { color: #d18a75; padding: 0 6px; }
   .form-heading h1, .login-prompt h1 { margin: 0 0 12px; color: #202b34; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -0.045em; line-height: 1.08; }
   .form-heading > p:last-child, .login-prompt > p:not(.eyebrow) { max-width: 540px; margin: 0; padding: 0; background: transparent; box-shadow: none; color: #687378; font-size: 0.92rem; line-height: 1.65; text-align: left; }

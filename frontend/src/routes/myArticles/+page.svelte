@@ -254,7 +254,7 @@
   .signin {cursor:pointer;color:#742646;border:none;background:none;font:inherit;padding:12px;}
   .library-shell { box-sizing: border-box; width: 100%; max-width: 1200px; margin: 0 auto; padding: 42px 32px 80px; }
   .library-heading { margin: 0 0 26px; }
-  .eyebrow { margin: 0 0 10px; color: #8b6d5f; font-size: .68rem; font-weight: 700; letter-spacing: .16em; }
+  .eyebrow { margin: 0 0 10px; color: #6b564a; font-size: .68rem; font-weight: 700; letter-spacing: .16em; }
   .eyebrow span { padding: 0 6px; color: #d18a75; }
   .library-heading h1 { margin: 0 0 8px; color: #202b34; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.045em; }
   .library-heading > p:last-of-type { margin: 0; color: #687378; font-size: .9rem; }

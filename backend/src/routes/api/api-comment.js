@@ -29,6 +29,9 @@ router.post("/", requiresAuthentication, async (req, res) => {
     if (!String(content || "").trim()) {
         return res.status(400).json({ message: "Comment text is required." });
     }
+    if (String(content).trim().length > 2000) {
+        return res.status(400).json({ message: "Comments must be 2,000 characters or fewer." });
+    }
     let layer = 1;
     if(parent_cid){
     const parentLayer= await getLayer(parent_cid, article_id);
@@ -38,7 +41,8 @@ router.post("/", requiresAuthentication, async (req, res) => {
   const newComment = await addComment(content.trim(), layer, new Date().toISOString(), req.user.id, article_id, parent_cid);
   return res.status(201).json(newComment);
   }catch(err){
-    res.status(500).json({ message: "Failed to add comment", error: err.message });
+    console.error("Failed to add comment:", err);
+    res.status(500).json({ message: "Failed to add comment" });
   }
 });
 
@@ -67,10 +71,10 @@ router.delete("/:id", requiresAuthentication, async(req, res) => {
 //like comment
 router.post("/:id/like",requiresAuthentication, async (req, res) => {
     try {
-      const success = await likeComment(req.user.id, req.params.id);
-      res.json({ liked: success });
+      await likeComment(req.user.id, req.params.id);
+      res.json({ liked: true, likes: await getCommentLikes(req.params.id) });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ message: "Could not update this like." });
     }
   });
 
@@ -78,9 +82,9 @@ router.post("/:id/like",requiresAuthentication, async (req, res) => {
 router.delete("/:id/like",requiresAuthentication, async (req, res) => {
     try {
       await unlikeComment(req.user.id, req.params.id);
-      res.status(204).send();
+      res.json({ liked: false, likes: await getCommentLikes(req.params.id) });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ message: "Could not update this like." });
     }
 });
 

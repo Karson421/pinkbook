@@ -186,7 +186,7 @@
     letter-spacing: 0.02em;
   }
   .hint {
-    color: #9a878c;
+    color: #6f5f64;
     font-size: 0.66rem;
     line-height: 1.35;
   }

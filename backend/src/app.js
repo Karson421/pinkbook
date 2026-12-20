@@ -57,7 +57,21 @@ app.use("/", routes);
 
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  res.status(400).json({error:"Check the form and use an image under 5 MB."});
+  const message = String(err?.message || "");
+  if (err?.name === "MulterError" || message.includes("Choose a JPEG, PNG, WebP or GIF")) {
+    return res.status(400).json({ error: "Choose a JPEG, PNG, WebP or GIF image under 5 MB." });
+  }
+  if (err?.type === "entity.parse.failed" || err instanceof SyntaxError) {
+    return res.status(400).json({ error: "The request body isn't valid JSON." });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "That upload or request is too large." });
+  }
+  if (message.includes("not allowed by the local showcase API")) {
+    return res.status(403).json({ error: "This origin is not allowed." });
+  }
+  console.error("Unhandled request error:", err);
+  res.status(500).json({ error: "Something went wrong on our side." });
 });
 await getDatabase();
 
