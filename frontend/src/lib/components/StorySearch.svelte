@@ -1,5 +1,5 @@
 <script>
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount, tick, createEventDispatcher } from 'svelte';
   export let searchQuery = '';
   export let filterBy = 'title';
   export let sortBy = 'date_time';
@@ -11,44 +11,85 @@
   let pinned = false;
   let expanded = false;
   onMount(() => {
+    const offset = parseInt(getComputedStyle(sentinel).getPropertyValue('--header-gap'), 10) || 80;
     const observer = new IntersectionObserver(([entry]) => {
-      pinned = !entry.isIntersecting && entry.boundingClientRect.top < 80;
+      pinned = !entry.isIntersecting && entry.boundingClientRect.top < offset;
       if (!pinned) expanded = false;
-    }, { rootMargin: '-80px 0px 0px 0px' });
+    }, { rootMargin: '-' + offset + 'px 0px 0px 0px' });
     observer.observe(sentinel);
     return () => observer.disconnect();
   });
-  function updateFilter() { exactDate = ''; dispatch('change'); }
-  function toggleOrder() { order = order === 'DESC' ? 'ASC' : 'DESC'; dispatch('change'); }
+  let field;
+  let form;
+
+  async function apply() {
+    await tick();
+    dispatch('change');
+  }
+  function updateFilter() {
+    searchQuery = '';
+    exactDate = '';
+    apply();
+  }
+  function toggleOrder() {
+    order = order === 'DESC' ? 'ASC' : 'DESC';
+    apply();
+  }
+  function clear() {
+    updateFilter();
+    field?.focus();
+  }
+  function submit() {
+    expanded = false;
+    apply();
+    if (pinned) {
+      field?.blur();
+      sentinel.scrollIntoView({block:'start'});
+    }
+  }
+  function keydown(event) {
+    if (event.key === 'Escape' && expanded && form?.contains(event.target)) {
+      expanded = false;
+      form.querySelector('.toggle')?.focus();
+    }
+  }
 </script>
 <div class="sentinel" bind:this={sentinel} aria-hidden="true"></div>
-<form class:pinned class:expanded on:submit|preventDefault={() => dispatch('change')} role="search">
-  <label class="search">
+<svelte:window on:keydown={keydown} />
+<form bind:this={form} class:pinned class:expanded on:submit|preventDefault={submit} role="search">
+  <div class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
     {#if filterBy === 'date_time'}
-      <input aria-label="Filter by date" type="date" bind:value={exactDate} on:change={() => dispatch('change')} />
+      <input bind:this={field} aria-label="Filter by date" type="date" bind:value={exactDate} on:change={apply} />
     {:else}
-      <input aria-label={personal ? 'Search your stories' : 'Search stories'} type="search" bind:value={searchQuery} placeholder={personal ? 'Search your stories' : 'Find a story or writer'} />
+      <input bind:this={field} aria-label={personal ? 'Search your stories' : 'Search stories'} type="search" bind:value={searchQuery} placeholder={filterBy === 'username' ? 'Writer name' : 'Story title'} enterkeyhint="search" />
     {/if}
-  </label>
+    {#if searchQuery || exactDate}
+      <button class="clear" type="button" aria-label="Clear search" on:click={clear}>×</button>
+    {/if}
+  </div>
   <div class="options">
     <label class="select-wrap"><span>Search by</span><select aria-label="Search field" bind:value={filterBy} on:change={updateFilter}>
       <option value="title">Title</option>
       {#if !personal}<option value="username">Writer</option>{/if}
       <option value="date_time">Date</option>
     </select></label>
-    <label class="select-wrap"><span>Sort by</span><select aria-label="Sort stories by" bind:value={sortBy} on:change={() => dispatch('change')}>
-      <option value="date_time">Date</option><option value="title">Title</option>
-      {#if !personal}<option value="username">Writer</option>{/if}
+    <label class="select-wrap"><span>Sort by</span><select aria-label="Sort stories by" bind:value={sortBy} on:change={apply}>
+      <option value="date_time">{order === 'DESC' ? 'Newest' : 'Oldest'}</option>
+      <option value="title">Title {order === 'ASC' ? 'A–Z' : 'Z–A'}</option>
+      {#if !personal}<option value="username">Writer {order === 'ASC' ? 'A–Z' : 'Z–A'}</option>{/if}
     </select></label>
-    <button class="direction" type="button" on:click={toggleOrder} aria-label={order === 'DESC' ? 'Sort descending' : 'Sort ascending'}>{order === 'DESC' ? '↓' : '↑'}</button>
+    <button class="direction" type="button" on:click={toggleOrder} aria-label={order === 'DESC' ? 'Switch to ascending order' : 'Switch to descending order'}>{order === 'DESC' ? '↓' : '↑'}</button>
   </div>
-  <button class="submit" type="submit">Search</button>
+  <button class="submit" type="submit" aria-label="Search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+    <span>Search</span>
+  </button>
   <button class="toggle" type="button" aria-expanded={expanded} on:click={() => expanded = !expanded}>{expanded ? 'Done' : 'Filters'}</button>
 </form>
 <style>
-  .sentinel { height:1px }
-  form { position:sticky; top:80px; z-index:28; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; max-width:1040px; margin:0 auto 28px; padding:10px; border:1px solid #e5ded3; border-radius:14px; background:rgba(255,255,255,.97); box-shadow:0 8px 26px rgba(52,44,34,.07); transition:max-width .25s ease,padding .25s ease,box-shadow .25s ease; }
+  .sentinel { height:1px; scroll-margin-top:var(--header-gap) }
+  form { position:sticky; top:var(--header-gap); z-index:28; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; max-width:1040px; margin:0 auto 28px; padding:10px; border:1px solid #e5ded3; border-radius:14px; background:rgba(255,255,255,.97); box-shadow:0 8px 26px rgba(52,44,34,.07); transition:max-width .25s ease,padding .25s ease,box-shadow .25s ease; }
   form.pinned { max-width:700px; padding:6px; box-shadow:0 12px 32px rgba(32,43,52,.14); backdrop-filter:blur(14px) }
   form:focus-within { border-color:#ba7963; box-shadow:0 0 0 3px rgba(186,121,99,.12),0 12px 32px rgba(32,43,52,.1) }
   .search { display:flex; align-items:center; flex:1; gap:10px; min-width:0; padding:0 10px }
@@ -63,13 +104,44 @@
   .toggle { display:none; background:#f3eee7; color:#5b4d45 }
   .pinned .toggle { display:block }
   .pinned:not(.expanded) .options { display:none }
-  @media(max-width:600px) { form { flex-wrap:wrap; top:70px } .search { flex-basis:100%; min-height:38px } .options { flex:1; flex-wrap:wrap } .select-wrap span { display:none } .pinned .search { flex:1; flex-basis:0 } .pinned.expanded .options { order:3; flex-basis:100% } }
+  .clear { padding:0; min-width:34px; font-size:1.3rem; background:transparent; color:#76304b }
+  input[type="search"]::-webkit-search-cancel-button { appearance:none }
+  input { flex:1; width:0; min-width:0; }
+  .submit { background:#792640; min-height:42px }
+  .submit:hover { background:#561832 }
+  .submit svg { display:none; stroke:white; }
+  .direction { min-width:40px }
+  .pinned.expanded {max-width:920px}
+  select { min-width:0; }
+  .select-wrap select { cursor:pointer }
+  @media (max-width:840px) {
+    form {flex-wrap:wrap}
+    .search { flex-basis:100%; min-height:42px }
+    .options { flex:1 }
+    .select-wrap { flex:1; flex-direction:column; align-items:stretch; min-width:0 }
+    select,button {min-height:42px}
+    .direction,.submit {align-self:flex-end}
+    .pinned .search {flex:1 1 0}
+    .pinned.expanded .options {order:3; flex-basis:100%}
+    input {font-size:16px}
+  }
+  @media(max-width:600px) {
+    form { gap:6px }
+    .search { gap:6px; padding:0 4px }
+    .pinned .search svg,.pinned .submit span { display:none }
+    .pinned .submit { padding:0; min-width:42px }
+    .pinned .submit svg { display:block; margin:auto }
+    .toggle {padding-inline:9px}
+    .pinned input[type=date] {font-size:14px; padding:0; text-align:left}
+    .pinned:has(input[type=date]) .submit {display:none}
+    .select-wrap select {width:100%; padding-left:7px; padding-right:22px; background-position:right 8px center}
+  }
   @media(prefers-reduced-motion:reduce) { form { transition:none } }
   @media(max-width:460px){
     form:not(.pinned) .options,form.pinned.expanded .options {flex-basis:100%;flex-wrap:nowrap}
     .select-wrap {flex:1;flex-direction:column;align-items:stretch;min-width:0}
     .select-wrap span {display:block}
-    .select-wrap select {width:100%;padding-left:6px;padding-right:21px;background-position:right 7px center}
+    .select-wrap select {font-size:12px; padding-left:5px; padding-right:18px; background-position:right 5px center}
     .direction {align-self:flex-end}
     form:not(.pinned) .submit {width:100%}
   }

@@ -1,25 +1,24 @@
 import { getDatabase } from "./database.js";
 
 /* get all comments from given article id */
-export async function getCommentsWithArticleId(articleId) {
-    const db = await getDatabase();
-    const comments = await db.all(`
-        SELECT 
-            comments.*, 
-            users.username, users.icon,
-            parent_users.username AS parent_username  
-            -- Get the parent comment's username
-        FROM comments
-        LEFT JOIN users ON comments.user_id = users.id
-        LEFT JOIN comments AS parent_comments ON comments.parent_cid = parent_comments.id
-        LEFT JOIN users AS parent_users ON parent_comments.user_id = parent_users.id  
-        --  Associate the parent comment's user
-        WHERE comments.article_id = ?`, 
-        [articleId]
-    );
-    return comments;
+export async function getCommentsWithArticleId(articleId, username = null) {
+  const db = await getDatabase();
+  const rows = await db.all(`
+    SELECT c.*, author.username, author.icon, parent_author.username AS parent_username,
+           COUNT(l.comment_id) AS likes,
+           MAX(CASE WHEN reader.id = l.user_id THEN 1 ELSE 0 END) AS userLiked
+    FROM comments c
+    LEFT JOIN users author ON author.id = c.user_id
+    LEFT JOIN comments parent ON parent.id = c.parent_cid
+    LEFT JOIN users parent_author ON parent_author.id = parent.user_id
+    LEFT JOIN like_c l ON l.comment_id = c.id
+    LEFT JOIN users reader ON reader.username = ?
+    WHERE c.article_id = ?
+    GROUP BY c.id
+    ORDER BY c.id
+  `, [username, articleId]);
+  return rows.map(row => ({ ...row, userLiked: Boolean(row.userLiked) }));
 }
-
 
 /* add comment */
 export async function addComment(content, layer, date_time, user_id, article_id, parent_cid) {
@@ -57,13 +56,11 @@ export async function deleteComment(id) {
 /* like */
 export async function likeComment(user_id, comment_id) {
     const db = await getDatabase();
-    // check like
-    const existingLike = await db.get("SELECT * FROM like_c WHERE user_id = ? AND comment_id = ?", [user_id, comment_id]);
-    if (!existingLike) {
-      await db.run("INSERT INTO like_c (user_id, comment_id) VALUES (?, ?)", [user_id, comment_id]);
-      return true;
-    }
-    return false;
+    const result = await db.run(
+      "INSERT OR IGNORE INTO like_c (user_id, comment_id) VALUES (?, ?)",
+      [user_id, comment_id]
+    );
+    return result.changes === 1;
 }
 
 /* unlike */
@@ -80,8 +77,8 @@ export async function getCommentLikes(comment_id) {
 }
 
 /* get the layer from a comment */
-export async function getLayer(comment_id) {
+export async function getLayer(comment_id, article_id) {
     const db = await getDatabase();
-    const result = await db.get("SELECT layer FROM comments WHERE id = ?", [comment_id]);
+    const result = await db.get("SELECT layer FROM comments WHERE id = ? AND article_id = ?", [comment_id, article_id]);
     return result;
 }

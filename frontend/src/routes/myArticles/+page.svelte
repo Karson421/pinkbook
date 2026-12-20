@@ -1,9 +1,9 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import StorySearch from "$lib/components/StorySearch.svelte";
   import StoryCover from "$lib/components/StoryCover.svelte";
   import { writable } from "svelte/store";
-  import { PUBLIC_IMAGES_URL } from "$env/static/public";
+  import { getExcerpt, formatDate } from "$lib/utils/story";
   import { PUBLIC_API_BASE_URL } from "$env/static/public";
   import AlertWindow from "../../lib/components/utils/alertWindow.svelte";
   import DeleteConfirmWindow from "../../lib/components/utils/DeleteConfirmWindow.svelte";
@@ -24,6 +24,7 @@
   let confirmMessage = "Are you sure you want to delete this article?";
   let errorWindowMessage = "";
   let articleToDelete = null;
+  let deleting = false;
 
   // Add sorting and filtering functionality
   let searchQuery = "";
@@ -31,10 +32,19 @@
   let sortBy = "date_time";
   let order = "DESC";
   let exactDate = "";
-  let searchContainer;
-  let isPinned = false;
-  let filtersOpen = false;
-  let shrinkProgress = 0;
+  // Restore the filter controls when returning from a story. Never store article bodies.
+  export const snapshot = {
+    capture: () => ({ searchQuery, filterBy, sortBy, exactDate, order }),
+    restore: (saved) => {
+      if (!saved) return;
+      ({ searchQuery, filterBy, sortBy, exactDate, order } = saved);
+      if (user_id) fetchMyArticles();
+    }
+  };
+
+  let pending;
+  let loading = true;
+  onDestroy(() => pending?.abort());
 
   /** Get user information */
   async function fetchUser() {
@@ -70,10 +80,14 @@
   /** Get articles by user ID */
   async function fetchMyArticles() {
     if (!user_id) return;
+    pending?.abort();
+    pending = new AbortController();
+    const { signal } = pending;
+    loading = true;
 
     const queryParams = new URLSearchParams({
       userId: user_id,
-      search: searchQuery,
+      search: filterBy === "date_time" ? "" : searchQuery.trim(),
       filterBy,
       sortBy,
       order,
@@ -83,43 +97,19 @@
     let apiURL = `${PUBLIC_API_BASE_URL}/articles?${queryParams}`;
 
     try {
-      const response = await fetch(apiURL);
+      const response = await fetch(apiURL, { signal });
       if (!response.ok) {
         throw new Error(`Server returned ${response.status}`);
       }
       const data = await response.json();
-      articles = [...data];
+      if (!signal.aborted) articles = data;
     } catch {
-      errorWindowMessage = "Error fetching articles.";
+      if (signal.aborted) return;
+      errorWindowMessage = "Your stories couldn’t load. Check your connection and try again.";
       showErrorWindow = true;
+    } finally {
+      if (!signal.aborted) loading = false;
     }
-  }
-
-  function handleSearch() {
-    if (filterBy === "date_time" && exactDate) {
-      let formattedDate = new Date(exactDate).toISOString().split("T")[0];
-      exactDate = formattedDate;
-    }
-    searchQuery = searchQuery.replace(/[""„‟❝❞＂]/g, '"').trim();
-    fetchMyArticles();
-  }
-
-  function handleFilterChange(event) {
-    filterBy = event.target.value;
-    if (filterBy !== "date_time") {
-      exactDate = "";
-    }
-    fetchMyArticles();
-  }
-
-  function handleSort(event) {
-    sortBy = event.target.value;
-    fetchMyArticles();
-  }
-
-  function toggleOrder() {
-    order = order === "ASC" ? "DESC" : "ASC";
-    fetchMyArticles();
   }
 
   function coverCategory(article) {
@@ -135,22 +125,17 @@
     return "Journal";
   }
 
-  function getImageUrl(article) {
-    const image = article.image_path || article.image_url;
-    if (!image) return "";
-    return `${PUBLIC_IMAGES_URL}/${image.split("/").pop()}`;
-  }
-
   /** Delete article */
   function confirmDeleteArticle(id) {
     articleToDelete = id;
     showDeleteWindow = true;
   }
 
-  async function deleteArticle(id) {
-    if (!articleToDelete) {
+  async function deleteArticle() {
+    if (deleting || !articleToDelete) {
       return;
     }
+    deleting = true;
     try {
       const response = await fetch(`${PUBLIC_API_BASE_URL}/articles/${articleToDelete}`, {
         method: "DELETE",
@@ -172,12 +157,14 @@
       errorWindowMessage = "Error deleting article.";
       showErrorWindow = true;
     } finally {
+      deleting = false;
       showDeleteWindow = false;
       articleToDelete = null;
     }
   }
 
   function cancelDelete() {
+    if (deleting) return;
     showDeleteWindow = false;
     articleToDelete = null;
   }
@@ -190,6 +177,7 @@
   onMount(async () => {
     const currentUser = await fetchUser();
     if (currentUser) fetchMyArticles();
+    else loading = false;
   });
 
 </script>
@@ -202,15 +190,16 @@
   <header class="library-heading">
     <p class="eyebrow">PINKBOOK JOURNAL <span>·</span> YOUR SPACE</p>
     <h1>Your stories</h1>
-    <p>Manage the ideas you have shared with the community.</p>
+    <p>Read your published stories or start a new one.</p>
+    {#if $logedIn}<a class="write" href="/articles/new">＋ Write a story</a>{/if}
   </header>
 
 {#if $logedIn}
 <StorySearch personal bind:searchQuery bind:filterBy bind:sortBy bind:order bind:exactDate on:change={fetchMyArticles} />
 {/if}
 
-{#if articles.length > 0}
-  <div class="articles">
+{#if $logedIn && articles.length > 0}
+  <div class="articles" aria-busy={loading}>
     {#each articles as article}
       <div class="article">
         <a href={`/articles/${article.id}`}>
@@ -220,13 +209,13 @@
           <div class="article-content">
             <h2>{article.title}</h2>
             <div class="article-meta">
-              <div>Published on: {article.date_time}</div>
+              <div>Published {formatDate(article.date_time)}</div>
             </div>
-            <div class="article-preview">{@html article.content}</div>
+            <div class="article-preview">{getExcerpt(article.content)}</div>
           </div>
         </a>
         <div class="button-container">
-          <button class="delete-button" on:click={() => confirmDeleteArticle(article.id)}>
+          <button class="delete-button" aria-label={"Delete " + article.title} on:click={() => confirmDeleteArticle(article.id)}>
             Delete
           </button>
         </div>
@@ -234,7 +223,15 @@
     {/each}
   </div>
 {:else if $logedIn}
-  <p class="no-articles">No articles found.</p>
+  {#if loading}
+    <p class="no-articles" role="status">Loading your stories…</p>
+  {:else if searchQuery || exactDate}
+    <div class="no-articles">No stories match your search.
+      <button class="signin" on:click={() => { searchQuery = ""; exactDate = ""; fetchMyArticles(); }}>Clear search</button>
+    </div>
+  {:else}
+    <p class="no-articles">Your published stories will appear here. <a href="/articles/new">Write your first story →</a></p>
+  {/if}
 {:else}
   <p class="no-articles"><button class="signin" on:click={()=>displayLogin.set(true)}>Sign in to view your stories →</button></p>
 {/if}
@@ -260,7 +257,7 @@
   .eyebrow { margin: 0 0 10px; color: #8b6d5f; font-size: .68rem; font-weight: 700; letter-spacing: .16em; }
   .eyebrow span { padding: 0 6px; color: #d18a75; }
   .library-heading h1 { margin: 0 0 8px; color: #202b34; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.045em; }
-  .library-heading > p:last-child { margin: 0; color: #687378; font-size: .9rem; }
+  .library-heading > p:last-of-type { margin: 0; color: #687378; font-size: .9rem; }
   .articles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .article { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid #e9e5dd; border-radius: 6px; background: white; transition: transform .2s ease, box-shadow .2s ease; }
   .article:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(52, 44, 34, .09); }
@@ -271,10 +268,8 @@
   .article:hover .article-cover :global(.editorial-cover), .article:hover .article-cover :global(img) { transform: scale(1.03); }
   .article-content { padding: 18px; }
   .article h2 { display: -webkit-box; overflow: hidden; margin: 0 0 9px; color: #26353b; font-family: Georgia, "Times New Roman", serif; font-size: 1.25rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .article-meta { margin: 0 0 12px; color: #89918f; font-size: .72rem; }
-  .article-preview, .articleWithoutImg { display: -webkit-box; overflow: hidden; color: #667276; font-size: .84rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-  .articleWithoutImg { padding: 0; margin: 0; }
-  .article-preview :global(p), .articleWithoutImg :global(p) { margin: 0 0 6px; }
+  .article-meta { margin: 0 0 12px; color: #626e6c; font-size: .72rem; }
+  .article-preview { display: -webkit-box; overflow: hidden; color: #667276; font-size: .84rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   .button-container { display: flex; justify-content: flex-end; padding: 0 18px 16px; }
   .delete-button { padding: 8px 13px; border: 1px solid #eadbd3; border-radius: 4px; background: #fff9f5; color: #985d4d; font: inherit; font-size: .75rem; cursor: pointer; }
   .delete-button:hover { background: #f6e6df; }
@@ -287,6 +282,13 @@
     .article-cover { aspect-ratio: 1.8; }
     .article-content { padding: 16px; }
   }
-  @media (prefers-reduced-motion: reduce) {
-  }
+  .library-heading {position:relative}
+  .write {display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 18px;background:#792640;color:white;text-decoration:none;border-radius:24px;font-size:.88rem;font-weight:600;}
+  .write:hover {background:#561832}
+  .article-meta {font-size:.8rem}
+  .articles[aria-busy="true"] {opacity:.65}
+  .article-preview {overflow-wrap:anywhere}
+  .delete-button {min-height:40px}
+  @media(min-width:690px){.write{position:absolute;right:0;bottom:0}}
+  @media(max-width:689px){.write{margin-top:16px}}
 </style>

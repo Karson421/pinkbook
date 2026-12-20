@@ -1,4 +1,5 @@
 <script>
+  import { formatDate } from "$lib/utils/story";
   import { onMount } from "svelte";
   import { PUBLIC_API_BASE_URL, PUBLIC_IMAGES_URL } from "$env/static/public";
   import { displayLogin, logedIn, iconName } from "$lib/store/userStore";
@@ -16,6 +17,9 @@
   $: sourceLink = sourceLinks[article?.title];
   $: likeCount = article?.like_count ?? 0;
   let liked = false;
+  let liking = false;
+  let checking = false;
+  let likeError = "";
 
   onMount(() => {
     if (!article) return;
@@ -34,6 +38,7 @@
   });
 
   async function loadSession() {
+    checking = true;
     try {
       const response = await fetch(`${PUBLIC_API_BASE_URL}/users`, {
         credentials: "include"
@@ -49,7 +54,9 @@
       });
       if (likeResponse.ok) liked = (await likeResponse.json()).isLiked;
     } catch (error) {
-      console.error("Unable to load the local reader session", error);
+      likeError = "Couldn’t load your reactions. Please refresh.";
+    } finally {
+      checking = false;
     }
   }
 
@@ -59,15 +66,28 @@
       return;
     }
 
-    const response = await fetch(`${PUBLIC_API_BASE_URL}/articles/${article.id}/like`, {
-      method: liked ? "DELETE" : "POST",
-      credentials: "include"
-    });
-    if (!response.ok) return;
-
-    const result = await response.json();
-    liked = result.liked;
-    likeCount = result.like_count;
+    if (liking || checking) return;
+    liking = true;
+    likeError = "";
+    try {
+      const response = await fetch(`${PUBLIC_API_BASE_URL}/articles/${article.id}/like`, {
+        method: liked ? "DELETE" : "POST",
+        credentials: "include"
+      });
+      if (response.status === 401) {
+        logedIn.set(false);
+        displayLogin.set(true);
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      liked = result.liked;
+      likeCount = result.like_count;
+    } catch {
+      likeError = "Couldn’t update your like. Please try again.";
+    } finally {
+      liking = false;
+    }
   }
 
   function toParagraphs(content = "") {
@@ -103,19 +123,6 @@
     return "Journal";
   }
 
-  function getImageUrl(article) {
-    const image = article.image_path || article.image_url;
-    if (!image) return "";
-    return `${PUBLIC_IMAGES_URL}/${image.split("/").pop()}`;
-  }
-
-  function formatDate(value) {
-    return new Intl.DateTimeFormat("en-NZ", {
-      day: "numeric",
-      month: "long",
-      year: "numeric"
-    }).format(new Date(value.replace(" ", "T") + "Z"));
-  }
 </script>
 
 <svelte:head>
@@ -134,10 +141,10 @@
         <p class="eyebrow">PINKBOOK JOURNAL <span>·</span> COMMUNITY STORY</p>
         <h1>{article.title}</h1>
         <div class="byline">
-          <img src={`${PUBLIC_API_BASE_URL.replace(/\/api$/, "")}/images/${article.icon ?? "avatar1.jpg"}`} alt="" />
+          <img src={`${PUBLIC_IMAGES_URL}/${article.icon ?? "avatar1.jpg"}`} alt="" />
           <div>
             <span class="author-name">{article.username}</span>
-            <span class="story-date">{formatDate(article.date_time)} <span>·</span> {readingTime(article.content)}</span>
+            <span class="story-date">{formatDate(article.date_time, "long")} <span>·</span> {readingTime(article.content)}</span>
           </div>
         </div>
       </header>
@@ -157,10 +164,11 @@
         </div>
         <aside class="story-actions" aria-label="Story actions">
           <p class="aside-label">Enjoyed this story?</p>
-          <button class:liked type="button" on:click={toggleLike} aria-pressed={liked}>
+          <button class:liked type="button" on:click={toggleLike} aria-pressed={liked} disabled={liking || checking}>
             <span aria-hidden="true">{liked ? "♥" : "♡"}</span>
             <span>{likeCount} {likeCount === 1 ? "like" : "likes"}</span>
           </button>
+          {#if likeError}<small role="alert">{likeError}</small>{/if}
           <a href="#conversation">Join the conversation <span aria-hidden="true">↓</span></a>
         </aside>
       </div>
@@ -172,7 +180,7 @@
         <h2 id="conversation-title">A thoughtful conversation</h2>
         <p>Share a kind note or respond to another reader.</p>
       </div>
-      <Comments {article} {user} />
+      {#key article.id}<Comments {article} {user} />{/key}
     </section>
   {:else}
     <section class="not-found">
@@ -210,9 +218,9 @@
   .aside-label { margin-bottom: 12px; color: #778184; font-size: 0.72rem; }
   .story-actions button { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid #eadbd3; border-radius: 4px; padding: 9px 11px; background: #fff9f5; color: #9f5d4c; font: inherit; font-size: 0.8rem; cursor: pointer; }
   .story-actions button span:first-child { font-size: 1.15rem; }
-  .story-actions button.liked { background: #f6e6df; }
+  .story-actions button.liked { background:#fae5ef; color:#872547; border-color:#e3b7c6 }
   .story-actions a { display: block; margin-top: 14px; color: #58696c; font-size: 0.74rem; line-height: 1.5; text-decoration: none; }
-  .conversation { max-width: 760px; margin: 48px auto 0; padding-top: 30px; border-top: 1px solid #e6e0d7; }
+  .conversation { scroll-margin-top:var(--header-gap); max-width: 760px; margin: 48px auto 0; padding-top: 30px; border-top: 1px solid #e6e0d7; }
   .conversation-heading { margin-bottom: 18px; }
   .conversation-heading .eyebrow { margin-bottom: 8px; }
   .conversation-heading h2 { margin-bottom: 7px; font-family: Georgia, "Times New Roman", serif; font-size: 1.85rem; font-weight: 400; letter-spacing: -0.03em; }

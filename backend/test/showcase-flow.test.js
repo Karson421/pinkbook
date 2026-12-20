@@ -145,6 +145,31 @@ test("fresh empty SQLite file supports the complete local blog flow", async (t) 
   const newUserCookie = newUserLogin.headers.get("set-cookie").split(";")[0];
 
   const seededComment = seededComments[0];
+  const listUrl = `${server.baseUrl}/api/comments/${initialArticles[0].id}`;
+  const likeUrl = `${server.baseUrl}/api/comments/${seededComment.id}/like`;
+  const readerHeaders = { Origin: origin, Cookie: newUserCookie };
+  const loadNote = async (headers) => {
+    const response = await fetch(listUrl, { headers });
+    assert.equal(response.status, 200);
+    return (await response.json()).find(note => note.id === seededComment.id);
+  };
+  assert.equal(seededComment.userLiked, false);
+  assert.equal(typeof seededComment.likes, "number");
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await fetch(likeUrl, { method: "POST", headers: readerHeaders })).status, 200);
+  }
+  const likedNote = await loadNote(readerHeaders);
+  assert.equal(likedNote.userLiked, true);
+  assert.equal(likedNote.likes, seededComment.likes + 1);
+  assert.equal((await loadNote({})).userLiked, false);
+  assert.equal((await fetch(likeUrl, { method: "DELETE", headers: readerHeaders })).status, 204);
+  assert.equal((await loadNote(readerHeaders)).likes, seededComment.likes);
+  const day = initialArticles[0].date_time.slice(0, 10);
+  const dateResults = await fetch(`${server.baseUrl}/api/articles?filterBy=date_time&exactDate=${day}&search=unused-old-filter`);
+  const sameDay = await dateResults.json();
+  assert.ok(sameDay.some(row => row.id === initialArticles[0].id));
+  assert.ok(sameDay.every(row => row.date_time.slice(0, 10) === day));
+
   const unauthorizedCommentDelete = await fetch(`${server.baseUrl}/api/comments/${seededComment.id}`, {
     method: "DELETE",
     headers: { Origin: origin, Cookie: newUserCookie }

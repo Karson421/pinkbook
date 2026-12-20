@@ -46,7 +46,7 @@ export async function getAllArticles(
   let params = [];
 
   // Handle precise search (remove Unicode quotes & spaces)
-  if (searchText.startsWith('"') && searchText.endsWith('"')) {
+  if (filterBy !== "date_time" && searchText.startsWith('"') && searchText.endsWith('"')) {
     // Remove quotes and trim spaces
     const exactSearch = searchText.slice(1, -1).trim();
 
@@ -66,7 +66,7 @@ export async function getAllArticles(
     query += ` AND LOWER(REPLACE(u.username, '_', ' ')) LIKE LOWER(?)`;
     params.push(`%${searchText}%`);
   }
-  else {
+  else if (filterBy !== "date_time") {
     query += ` AND LOWER(a.title) LIKE LOWER(?)`;
     params.push(`%${searchText}%`);
   }

@@ -3,7 +3,6 @@
   import { X, Eye, EyeOff } from "lucide-svelte";
   import {
     PUBLIC_API_BASE_URL as api,
-    PUBLIC_IMAGES_URL as images,
   } from "$env/static/public";
   import {
     displayLogin,
@@ -214,7 +213,7 @@
     </header>
     <h2 id="account-title" tabindex="-1" bind:this={title}>{heading}</h2>
     {#if mode === "login"}<p>
-        Sign in to write, comment and save your stories.
+        Sign in to publish stories and join the conversation.
       </p>{/if}
     {#if loading}<p role="status">Loading profile…</p>{:else}
       <form on:submit|preventDefault={() => submit()}>

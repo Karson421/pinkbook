@@ -1,342 +1,139 @@
 <script>
-  import { onMount } from "svelte";
-  import { writable } from "svelte/store";
-  import CommentItem from "./CommentItem.svelte";
+  import { onDestroy, tick } from "svelte";
   import { PUBLIC_API_BASE_URL } from "$env/static/public";
-  import { displayLogin } from "../store/userStore";
-  import { commentAmount } from "../store/commentStore";
-  
+  import { displayLogin, logedIn } from "../store/userStore";
+  import CommentItem from "./CommentItem.svelte";
+
   export let article;
-  let article_id = article.id;
-  export let user = writable(null);
-  const comments = writable([]);
-
-  $: user_id = $user?.id ?? null;
+  export let user;
+  let notes = [];
   let content = "";
-  onMount(() => { void fetchComments(); });
+  let sending = false;
+  let loading = true;
+  let failed = false;
+  let error = "";
+  let request;
+  let composer;
+  let lastPosted;
+  const base = `${PUBLIC_API_BASE_URL}/comments`;
 
-  function buildCommentTree(commentsArray) {
-  const commentMap = new Map(); 
-  // store all the comments
-  const rootComments = [];
+  // Refresh the reader's reactions on sign-in without losing an unfinished note.
+  $: load(article.id, $user?.id);
+  onDestroy(() => request?.abort());
 
-  // First pass: initialize comments and map
-    commentsArray.forEach(comment => {
-    comment.children = []; 
-    // Initialize children array
-    commentMap.set(comment.id, comment);});
-
-  // Second pass: build tree structure
-  commentsArray.forEach(comment => {
-    if (comment.parent_cid) {
-      let parentComment = commentMap.get(comment.parent_cid);
-        if (!parentComment) {
-          // If the parent comment is not found, treat it as a root comment
-          rootComments.push(comment);
-          return;
-        }
-      // Find the target parent comment (where the comment will be displayed)
-      let targetParent = parentComment;
-      if (parentComment.layer >= 3) {
-        // If the parent comment's layer is 3 or above, move up to the second-level ancestor
-        let ancestor = parentComment;
-        while (ancestor.parent_cid && ancestor.layer > 2) {
-          ancestor = commentMap.get(ancestor.parent_cid);
-        }
-        targetParent = ancestor;
-      }
-
-      // Keep the original layer value, but place it at the third layer for display
-      comment.displayLayer = targetParent.layer >= 2 ? 3 : targetParent.layer + 1;
-      
-      // Add the comment to the target parent’s children
-      targetParent.children.push(comment);
-    } else {
-      // Root level comments
-      comment.displayLayer = 1;
-      rootComments.push(comment);
-    }
-  })
-  
-  // Final pass: sort children by date or other criteria if needed
-  function sortComments(comments) {
-    comments.forEach(comment => {
-      if (comment.children.length > 0) {
-        comment.children.sort((a, b) => new Date(a.date_time) - new Date(b.date_time));
-        sortComments(comment.children);
-      }
-    });
-  }
-  sortComments(rootComments);
-  return rootComments;
-}
-
-
-  // Fetch comments and likes
-  async function fetchComments() {
-    const res = await fetch(`${PUBLIC_API_BASE_URL}/comments/${article_id}`);
-    if (res.ok) {
-      let commentsData = await res.json();
-      // Get the like count for each comment
-      for (let comment of commentsData) {
-        const likeRes = await fetch(`${PUBLIC_API_BASE_URL}/comments/${comment.id}/likes`);
-        if (likeRes.ok) {
-          const { likes } = await likeRes.json();
-          comment.likes = likes;
-        } else {
-          comment.likes = 0;
-        }
-      }
-      //get comments from backend and build in tree pattern.
-      comments.set(buildCommentTree(commentsData));
-      console.log(comments);
+  async function load(id) {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    loading = true;
+    failed = false;
+    try {
+      const response = await fetch(`${base}/${id}`, { credentials: "include", signal });
+      if (!response.ok) throw new Error();
+      const rows = await response.json();
+      if (!signal.aborted) notes = rows;
+    } catch {
+      if (!signal.aborted) failed = true;
+    } finally {
+      if (!signal.aborted) loading = false;
     }
   }
 
-//add comment to article
-  async function addComment() {
+  // Preserve reply order but cap indentation so long threads still fit on phones.
+  function threads(rows) {
+    const parents = new Map(rows.map(row => [row.id, { ...row, children: [] }]));
+    const roots = [];
+    for (const note of parents.values()) {
+      const parent = parents.get(note.parent_cid);
+      if (parent) parent.children.push(note);
+      else roots.push(note);
+    }
+    const result = [];
+    const stack = roots.reverse();
+    while (stack.length) {
+      const note = stack.pop();
+      result.push(note);
+      for (const child of note.children.reverse()) stack.push(child);
+    }
+    return result;
+  }
+  $: ordered = threads(notes);
+
+  async function post(text, parent = null) {
     if (!$user) {
       displayLogin.set(true);
-      return;
+      return false;
     }
-    if (!content.trim()) return;
-
-    const newComment = {
-      content,
-      layer: 1,
-      date_time:new Date().toLocaleString(),
-      user_id,
-      article_id: article_id,
-      parent_cid:  null
-    }
-    
-    const res = await fetch(`${PUBLIC_API_BASE_URL}/comments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(newComment)
+    const response = await fetch(base, {
+      method:"POST", credentials:"include", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ content:text.trim(), article_id:article.id, parent_cid:parent })
     });
-    if (res.ok) {
-
-      commentAmount.update(n => n + 1); // Update the comment amount
-      console.log(commentAmount); // Log the updated comment amount
-      const newCommentData = await res.json(); 
-      // Get new comment data
-      comments.update(current => {
-      let flatComments = [];
-      
-      // Recursively traverse the tree and store all comments in `flatComments`
-      function flattenTree(commentsArray) {
-        for (let comment of commentsArray) {
-          flatComments.push(comment);
-          if (comment.children && comment.children.length > 0) {
-            flattenTree(comment.children);
-          }
-        }
-      }
-      flattenTree($comments); 
-      // First convert the current tree to a list
-
-      flatComments.push(newCommentData); 
-      // Add the new comment
-
-      return buildCommentTree(flatComments); 
-      // Rebuild the tree structure
-    });
-      content = ""; 
-      // Clear the input box
-
-    }
-  }
-
-  
-//reply to other comments  
-  let replyContent = {}; 
-  // Store the reply content for each comment
-  let replyBoxVisible = {}; 
-  // Control the visibility of the reply box for each comment
-  async function startReply(parentComment) {
-
-    const content = replyContent[parentComment.id]?.trim();
-    if (!content) return;
-
-    const res = await fetch(`${PUBLIC_API_BASE_URL}/comments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        content,
-        layer: parentComment.layer + 1, 
-        date_time: new Date().toLocaleString(),
-        user_id, 
-        article_id: article_id,
-        parent_cid: parentComment.id, 
-        // Link to the parent comment
-        children:[]
-      })
-    });
-
-    if (res.ok) {
-      const newComment = await res.json();
-      comments.update(current => {
-        const flatComments = [];
-        function flattenTree(commentsArray) {
-          for (let comment of commentsArray) {
-            flatComments.push({ ...comment });
-            if (comment.children?.length > 0) {
-              flattenTree(comment.children);
-            }
-          }
-        }
-        flattenTree(current);
-        flatComments.push(newComment);
-        
-        return buildCommentTree(flatComments);
-      });
-      replyContent[parentComment.id] = ""; 
-      // Clear the input box content
-      replyBoxVisible[parentComment.id] = false; 
-      // Hide the reply box after submission
-      commentAmount.update(n => n + 1); // Update the comment amount
-      console.log(commentAmount); // Log the updated comment amount
-    } else {
-      console.error("Failed to reply to comment:", res.status);
-    }
-  }
-
-  function toggleReplyBox(comment) {
-    if (!$user) {
+    if (response.status === 401) {
+      logedIn.set(false);
       displayLogin.set(true);
-      return;
+      return false;
     }
-    replyBoxVisible[comment.id] = !replyBoxVisible[comment.id]; 
-    // Toggle the input box visibility
+    if (!response.ok) throw new Error();
+    const newNote = await response.json();
+    notes = [...notes, newNote];
+    lastPosted = newNote.id;
+    await tick();
+    document.getElementById("note-" + newNote.id)?.scrollIntoView({block:"nearest"});
+    return true;
   }
 
+  async function add() {
+    if (sending || !content.trim()) return;
+    sending = true;
+    error = "";
+    try {
+      if (await post(content)) content = "";
+    } catch {
+      error = "Your note couldn’t be posted. Your text is still here. Try again.";
+      composer?.focus();
+    } finally {
+      sending = false;
+    }
+  }
+
+  function updateLike(id, liked) {
+    notes = notes.map(note => note.id === id ? {
+      ...note, userLiked:liked, likes:Math.max(0,(note.likes || 0) + (liked ? 1 : -1))
+    } : note);
+  }
 </script>
 
-
 <div class="comments-container">
-  <div class="new-comment">
-    <input
-      class="comment-box"
-      type="text"
-      bind:value={content}
-      placeholder="your comment here..."
-      on:keypress={(e) => e.key === 'Enter' && addComment()}
-    />
-    <button class="comment-btn" on:click={addComment} disabled={!content.trim()}>
-      Post
+  <form class="new-comment" on:submit|preventDefault={add}>
+    <input class="comment-box" aria-label="Add a comment" bind:this={composer} bind:value={content}
+      readonly={sending} placeholder="Add a note…" />
+    <button class="comment-btn" disabled={loading || failed || sending || !content.trim()}>
+      {sending ? "Posting…" : "Post"}
     </button>
-  </div>
-
-  <div class="comments-list">
-    {#each $comments as comment}
-    <CommentItem
-    bind:replyContent
-    bind:replyBoxVisible
-    {user}
-    {article}
-    {toggleReplyBox}
-    {startReply}
-    comment={comment}
-  />
-
-    {/each}
-  </div>
+  </form>
+  {#if error}<p role="alert">{error}</p>{/if}
+  {#if failed}
+    <p role="alert">Couldn’t load the conversation. <button on:click={() => load(article.id)}>Try again</button></p>
+  {:else if loading && !notes.length}
+    <p role="status">Loading notes…</p>
+  {:else if !notes.length}
+    <p>Be the first to share a thought.</p>
+  {:else}
+    <div class="notes" aria-busy={loading}>
+      {#each ordered as comment (comment.id)}
+        <CommentItem {comment} {article} {user} {post} {updateLike} {loading}
+          justPosted={lastPosted === comment.id} reload={() => load(article.id)} />
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
-  .comments-container {
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .new-comment {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 4px;
-
-  }
-
-  .comment-box {
-    flex: 1;
-    padding: 12px;
-    border: 1px solid #e3dfd7;
-    border-radius: 4px;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-  }
-
-  .comment-box:focus {
-    outline: none;
-    border-color: #ba7963;
-    box-shadow: 0 0 0 3px rgba(186, 121, 99, 0.12);
-  }
-
-  .comment-btn {
-    padding: 8px 16px;
-    border: none;
-    border-radius: 4px;
-    background: #283b43;
-    color: white;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .comment-btn:hover:not(:disabled) {
-    background: #38545d;
-  }
-
-  .comment-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .comments-list {
-    padding-right: 0;
-    opacity: 1;
-    background-color: transparent;
-  }
-
-  .comments-list::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .comments-list::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-  }
-
-  .comments-list::-webkit-scrollbar-thumb {
-    background: #d5c6bb;
-    border-radius: 3px;
-  }
-
-  @media (max-width: 870px) {
-    .comments-container {
-      padding: 10px;
-    }
-
-    .comment-box {
-      padding: 10px;
-    }
-    .new-comment{
-      flex-direction: column;
-    }
-  }
-  
-  @media (max-width: 768px) {
-    .comments-container {
-      padding: 10px;
-    }
-
-    .comment-box {
-      padding: 10px;
-    }
-  }
-
-
+  .new-comment {display:flex; gap:8px; padding:6px; border-radius:14px; border:1px solid #e4d7d9; background:white; margin-bottom:22px}
+  .new-comment:focus-within {border-color:#9b4163; box-shadow:0 0 0 3px #8d234914}
+  .comment-box {min-width:0; flex:1; font:inherit; font-size:16px; border:none; background:transparent; padding-inline:10px; outline:none}
+  button {min-height:44px; padding:0 20px; border:0; background:#792640; color:white; border-radius:10px; font:inherit; font-size:.85rem; font-weight:600; cursor:pointer}
+  button:disabled {cursor:default; background:#f4e9ec; color:#795461}
+  p {font-size:.9rem; color:#6b525a; margin:10px 0}
+  .notes {border-top:1px solid #e5ddda}
 </style>

@@ -62,7 +62,7 @@
         </a>
         <span class="nav-links">
           <a href="/" class:active={path === "/"} class="nav-option">Explore</a>
-          <a href="/articles/new" class:active={path === "/articles/new"} class="nav-option">New</a>
+          <a href="/articles/new" class:active={path === "/articles/new"} class="nav-option">Write</a>
         </span>
 
         <span class="search-container-nav">
@@ -70,7 +70,7 @@
         </span>
 
         <span class="user-control nav-links">
-          <a href="/myArticles" class:active={path === "/myArticles"} class="nav-option">ME</a>
+          <a href="/myArticles" class:active={path === "/myArticles"} class="nav-option">Me</a>
 
           <UserControl />
         </span>
@@ -135,16 +135,20 @@
   .signout-toast {position:fixed;z-index:80;bottom:24px;left:50%;transform:translateX(-50%);background:#33252b;color:white;padding:14px 22px;border-radius:28px;white-space:nowrap;pointer-events:none}
 
   .pointer-glow { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; background: radial-gradient(380px circle at var(--glow-x, -500px) var(--glow-y, -500px), rgba(209, 155, 122, .075), transparent 70%); transition: opacity .4s ease; }
-  .pointer-glow.visible { opacity: 1; }
+  .pointer-glow:global(.visible) { opacity: 1; }
   @media (prefers-reduced-motion: reduce), (hover: none) { .pointer-glow { display: none; } }
 
-  :global(body) {
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE and Edge */
+  :global(body) { margin:0; background:#f8f7f4; color:#202b34 }
+  :global(html) { --header-gap:82px; scroll-padding-block-end:30px }
+  :global(:focus-visible) { outline:3px solid #ab4268; outline-offset:3px }
+  :global(h1), :global(h2), :global(h3), :global(p) { overflow-wrap:anywhere }
+  :global(body:has(dialog[open])) { overflow:hidden }
+  @media(max-width:768px) {
+    :global(html) { --header-gap:74px }
+    :global(input:not([type=file]):not([type=date])), :global(textarea) { font-size:16px !important }
   }
-
-  :global(body::-webkit-scrollbar) {
-    display: none; /* Chrome, Safari, Opera */
+  @media(prefers-reduced-motion:reduce) {
+    :global(*),:global(*::before),:global(*::after) { transition-duration:0s !important; animation-duration:0s !important }
   }
   .page-container {
     min-height: 100vh;
@@ -156,7 +160,7 @@
   .header {
     background: rgba(248, 247, 244, 0.94);
     border-bottom: 1px solid #e9e4dc;
-    padding: 0.7rem 2rem;
+    padding: 0 2rem; display:grid; align-items:center; height:74px;
     position: sticky;
     top: 0;
     z-index: 30;
@@ -164,7 +168,7 @@
   }
 
   nav {
-    max-width: 1280px;
+    width:100%; max-width: 1280px;
     margin: 0 auto;
     display: flex;
     gap: 30px;
@@ -176,7 +180,7 @@
     display: flex;
     flex-direction: column;
     min-width: 120px;
-    color: #283b43;
+    color: #89264e;
     text-decoration: none;
     line-height: 1;
   }
@@ -216,8 +220,8 @@
   }
 
   .nav-option.active {
-    background: #e9e3d9;
-    color: #344950;
+    background: #f6e3ea;
+    color: #772543;
   }
 
   .content {
@@ -257,7 +261,7 @@
   }
 
   @media (max-width: 768px) {
-    .header { padding: 0.65rem 14px; }
+    .header { padding: 0 14px; height:66px; }
     nav { gap: 12px; }
     .brand { min-width: auto; }
     .brand-name { font-size: 1.15rem; }
@@ -320,7 +324,20 @@
     nav {gap:4px; justify-content:space-between}
     .brand {min-width:0}
     .brand-name {font-size:1rem}
-    .nav-option {padding-inline:5px;min-height:40px;display:flex;align-items:center}
+    .nav-option {padding-inline:5px;}
     .search-container-nav:empty {display:none}
+  }
+  .brand { color:#832146 }
+  .nav-option { min-height:42px; display:flex; align-items:center; box-sizing:border-box; border-radius:8px; }
+  .nav-links.user-control { gap:10px }
+  @media(max-width:420px) {
+    nav {gap:4px}
+    .nav-links.user-control {gap:3px}
+    .nav-option {padding-inline:6px; font-size:13px;}
+  }
+  @media(max-width:355px) {
+    nav {gap:2px}
+    .nav-option {padding-inline:4px; font-size:12px}
+    .nav-links.user-control {gap:1px}
   }
 </style>

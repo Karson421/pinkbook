@@ -1,3 +1,4 @@
+import { getUsernameFromJWT } from "../../data/jwt-util.js";
 import express from "express";
 import { getCommentsWithArticleId, addComment, deleteComment, likeComment, unlikeComment, getCommentLikes,getLayer } from "../../data/comment-dao.js";
 import {requiresAuthentication} from "../../middleware/auth-middleware.js";
@@ -7,12 +8,18 @@ const router = express.Router();
 
 //get comments by article id
 router.get("/:articleId", async (req, res) => {
-    try {
-        const comments = await getCommentsWithArticleId(req.params.articleId);
-  res.json(comments);
-    } catch (err) {
-        res.status(500).json({ message: "fail to get comments." });
-    }
+  let username = null;
+  try {
+    if (req.cookies.authToken) username = getUsernameFromJWT(req.cookies.authToken);
+  } catch {
+    // Comments stay public when a reader's session has expired.
+  }
+  res.set("Cache-Control", "private, no-store");
+  try {
+    res.json(await getCommentsWithArticleId(req.params.articleId, username));
+  } catch {
+    res.status(500).json({ message: "Could not load comments." });
+  }
 });
 
 //create comment
@@ -24,7 +31,7 @@ router.post("/", requiresAuthentication, async (req, res) => {
     }
     let layer = 1;
     if(parent_cid){
-    const parentLayer= await getLayer(parent_cid);
+    const parentLayer= await getLayer(parent_cid, article_id);
     if (!parentLayer) return res.status(404).json({ message: "Parent comment not found." });
     layer = parentLayer.layer +1;
   }
@@ -53,7 +60,7 @@ router.delete("/:id", requiresAuthentication, async(req, res) => {
         await deleteComment(comment_id);
         return res.json({message:"comment and all replies deleted."});
     } catch (err) {
-        res.status(500);
+        res.status(500).json({message:"Could not delete this comment."});
     }
 });
 

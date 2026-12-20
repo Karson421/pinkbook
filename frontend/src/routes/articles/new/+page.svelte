@@ -21,9 +21,13 @@
   let deleteImageMessage = "Are you sure you want to delete this image?";
   let publishing = false;
 
-  let imageToDelete = null;
+  let publishedId;
+  let titleField;
+  let bodyField;
+  let validation = "";
+  let imageField;
   // Store user information
-  let user = writable(null); // ✅ 存储用户信息
+  let user = writable(null);
 
   //Get current user
   async function fetchUser() {
@@ -70,18 +74,14 @@
 
   //Submit article
   async function handleSubmit() {
-    if (publishing) return;
+    if (publishing || publishedId) return;
+    validation = "";
     if (!title.trim() || !content.trim()) {
-      errorWindowMessage = "Title and content are required.";
-      showErrorWindow = true;
+      validation = !title.trim() ? "Give your story a title." : "Add some text before publishing.";
+      (!title.trim() ? titleField : bodyField)?.focus();
       return;
     }
-
-    let currentUser;
-    //Get user
-    user.subscribe((value) => (currentUser = value))();
-
-    if (!currentUser) {
+    if (!$user) {
       displayLogin.set(true);
       return;
     }
@@ -102,7 +102,8 @@
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error || "Could not publish this article.");
       }
-      windowMessage = "Article created successfully!";
+      publishedId = (await response.json()).id;
+      windowMessage = "Your story is published. Open it to see how it looks.";
       showWindow = true;
     } catch (error) {
       errorWindowMessage = error instanceof Error ? error.message : "Could not publish this article.";
@@ -114,7 +115,7 @@
 
   function handleConfirm() {
     showWindow = false;
-    goto("/");
+    goto(publishedId ? `/articles/${publishedId}` : "/myArticles");
   }
 
   function handleErrorSubmit() {
@@ -124,8 +125,8 @@
   function handleFileSelect(e) {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.startsWith("image/")) {
-        errorWindowMessage = "Choose an image file to continue.";
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        errorWindowMessage = "Choose a JPEG, PNG, WebP or GIF.";
         showErrorWindow = true;
         e.target.value = "";
         return;
@@ -151,7 +152,7 @@
     }
     image = null;
     previewUrl = "";
-    document.getElementById("image").value = "";
+    imageField.value = "";
     showDeleteImageWindow = false;
   }
 
@@ -159,21 +160,8 @@
     showDeleteImageWindow = true;
   }
 
-  function deleteImage() {
-    clearImageSelection();
-    showDeleteImageWindow = false;
-  }
-
   function cancelDeleteImage() {
     showDeleteImageWindow = false;
-    imageToDelete = null;
-  }
-
-  function formatFileName(name) {
-    if (name.length > 20) {
-      return name.substring(0, 20) + "...";
-    }
-    return name;
   }
 
   function handleDeleteImage() {
@@ -181,6 +169,8 @@
     showDeleteImageWindow = false;
   }
 </script>
+
+<svelte:head><title>Write a story · Pinkbook Journal</title></svelte:head>
 
 {#if $logedIn}
   <div class="article-form">
@@ -192,13 +182,15 @@
 
     <!-- Article Title -->
     <label for="title">Story title</label>
-    <input type="text" id="title" bind:value={title} maxlength="120" placeholder="Name your story" required />
+    <input type="text" id="title" bind:this={titleField} bind:value={title} on:input={() => validation = ""} maxlength="120" placeholder="Name your story" required />
     <span class="field-note">{title.length}/120 characters</span>
 
     <!-- Local editor, with no external API key or service required. -->
     <label for="content">Your story</label>
     <textarea
       id="content"
+      bind:this={bodyField}
+      on:input={() => validation = ""}
       class="article-content"
       bind:value={content}
       placeholder="Start with the detail that stayed with you…"
@@ -206,7 +198,7 @@
       maxlength="10000"
       required
     ></textarea>
-    <span class="field-note">A short, clear story is always welcome.</span>
+    <span class="field-note">{content.length.toLocaleString("en-NZ")}/10,000 characters</span>
 
     <div class="file-input-container">
       <label for="image" class="file-input-label">
@@ -225,12 +217,12 @@
           <polyline points="17 8 12 3 7 8" />
           <line x1="12" y1="3" x2="12" y2="15" />
         </svg>
-        <span>{image ? "Choose a different cover image" : "Add a cover image (optional, up to 5 MB)"}</span>
+        <span>{image ? "Choose a different cover image" : "Add a cover · JPEG, PNG, WebP or GIF up to 5 MB"}</span>
       </label>
       <input
         type="file"
         id="image"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif" bind:this={imageField}
         on:change={handleFileSelect}
         class="hidden-input"
       />
@@ -239,8 +231,8 @@
       {#if previewUrl}
         <div class="preview-container">
           <div class="preview-header">
-            <h3>Image Preview:</h3>
-            <button class="delete-image-button" on:click={confirmDeleteImage}> Delete </button>
+            <h3>Cover preview</h3>
+            <button class="delete-image-button" on:click={confirmDeleteImage}> Remove </button>
           </div>
           <div class="image-preview">
             <img src={previewUrl} alt="Preview" />
@@ -248,8 +240,8 @@
         </div>
       {/if}
     </div>
-    <!-- Submit Button -->
-    <button class="publish-button" on:click={handleSubmit} disabled={publishing}>
+    {#if validation}<p role="alert">{validation}</p>{/if}
+    <button class="publish-button" on:click={handleSubmit} disabled={publishing || !!publishedId}>
       {publishing ? "Publishing…" : "Publish story"}
     </button>
   </div>
@@ -281,6 +273,8 @@
 
 
 <style>
+  .article-form [role="alert"] {color:#8b244b;font-weight:600;margin:0}
+  .file-input-container:focus-within .file-input-label {outline:3px solid #ab4268;outline-offset:3px}
   .article-form {
     max-width: 820px;
     margin: 42px auto 72px;
@@ -298,7 +292,7 @@
 
   :global(body) { background: #f8f7f4; }
 
-  .form-heading { margin-bottom: 18px; }
+  .form-heading { margin-bottom: 6px; }
   .form-heading .eyebrow, .login-prompt .eyebrow { margin: 0 0 12px; color: #8b6d5f; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; text-align: left; }
   .form-heading .eyebrow span { color: #d18a75; padding: 0 6px; }
   .form-heading h1, .login-prompt h1 { margin: 0 0 12px; color: #202b34; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -0.045em; line-height: 1.08; }
@@ -328,12 +322,12 @@
     box-shadow: 0 0 0 3px rgba(186, 121, 99, 0.12);
   }
 
-  .field-note { color: #89918f; font-size: 0.72rem; }
+  .field-note { color: #646c70; font-size: 0.72rem; }
 
   .article-content {
     width: 100%;
     box-sizing: border-box;
-    min-height: 22rem;
+    min-height: 13rem; height:clamp(220px,34vh,410px);
     padding: 16px;
     border: 1px solid #dedbd4;
     border-radius: 4px;
@@ -365,7 +359,7 @@
   }
 
   button {
-    background: #283b43;
+    background: #792640;
     color: white;
     padding: 12px 24px;
     border: none;
@@ -378,7 +372,7 @@
   }
 
   button:hover {
-    background: #38545d;
+    background: #561832;
     box-shadow: 0 8px 18px rgba(31, 47, 54, 0.18);
   }
 
@@ -386,7 +380,7 @@
     transform: translateY(1px);
   }
 
-  .publish-button { align-self: flex-start; min-width: 174px; margin-top: 18px; font-size: 0.88rem; font-weight: 650; }
+  .publish-button { border-radius:24px; min-height:46px; align-self: flex-start; min-width: 174px; margin-top: 18px; font-size: 0.88rem; font-weight: 650; }
   .publish-button:disabled { opacity: 0.68; cursor: wait; }
 
   .delete-image-button {
@@ -426,7 +420,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 88px;
+    min-height: 52px;
     padding: 18px;
     background: #faf8f4;
     border: 1px dashed #d8cfc4;

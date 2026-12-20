@@ -26,10 +26,10 @@
     gap: 9px;
     min-width: 174px;
     padding: 12px 22px;
-    background: #283b43;
+    background: #792640;
     color: white;
     border: none;
-    border-radius: 5px;
+    border-radius: 999px;
     font-size: 14px;
     font-weight: 650;
     cursor: pointer;
@@ -40,7 +40,7 @@
 
   .add-article-btn:hover {
     transform: translateY(-2px);
-    background: #38545d;
+    background: #5a1c32;
     box-shadow: 0 10px 22px rgba(31, 47, 54, 0.22);
   }
 
