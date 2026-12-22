@@ -1,6 +1,8 @@
 # Pinkbook
 
-[Live demo](https://pinkbook-20-89-97-249.sslip.io/) · [Case study](https://karson421.github.io/portfolio/work/pinkbook/) · [Portfolio](https://karson421.github.io/portfolio/)
+**Please [click here to try Pinkbook online](https://pinkbook-20-89-97-249.sslip.io/).**
+
+To see what I built, [read the Pinkbook case study](https://karson421.github.io/portfolio/work/pinkbook/). You can also [visit my portfolio website](https://karson421.github.io/portfolio/) or [view my CV online](https://karson421.github.io/portfolio/profile.html).
 
 Browse a community journal, find stories by title or author and publish posts from a personal writing space.
 
