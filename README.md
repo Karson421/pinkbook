@@ -30,6 +30,8 @@ In production, **Try the writer demo** creates an independent writer with a 24-h
 
 ## Run locally
 
+Verified from a fresh clone on macOS arm64 with Node.js 26.13.1 and npm 11.20.0.
+
 Use Git, Node.js with npm and a POSIX shell (macOS, Linux or WSL). Run these commands in a new directory. Keep existing private environment files when updating an older checkout.
 
 ```sh
@@ -72,6 +74,10 @@ The article editor is local and does not need a TinyMCE cloud key. Authors can w
 From `backend/`, run `npm test`. The integration test starts with a pre-existing empty SQLite file and exercises schema creation, demo seed data, CORS, login, authenticated profile access, registration, article creation and reading, and persistence after restart.
 
 The responsive journal layout includes story search and sorting, article detail pages, likes, and a reader discussion. Team account and article records from the original project are not included. Existing image files are included with the source snapshot. This repository has no open-source license.
+
+## Deployment note
+
+The locked dependency tree produced npm audit warnings during clean installation. Review the findings in each npm directory before deployment. The steps above are for local evaluation.
 
 ## Project history
 
